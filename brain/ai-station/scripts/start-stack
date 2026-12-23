@@ -21,10 +21,7 @@ for container in ai-station-vllm-coder ai-station-coder-candidate; do
 done
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-backend=llama-coder
-if grep -q 'litellm-strata.yaml' "${root}/quadlets/litellm.container"; then
-  backend=strata-nemo
-fi
+backend="$(python3 "${root}/scripts/coder_backend.py" service)"
 backend_ready() {
   if [[ "$backend" == strata-nemo ]]; then
     podman healthcheck run ai-station-strata-nemo
