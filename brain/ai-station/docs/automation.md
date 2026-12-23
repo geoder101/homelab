@@ -78,7 +78,7 @@ services. Individual steps remain available:
 | `profile-qwen38-q4` | Qwen3.8-27B UD-Q4_K_XL, b11960, two 256K slots (internal ID `precision`) |
 | `profile-ornith-q4` | Experimental Ornith Q4_K_M, b11960, two 256K slots (internal ID `ornith`) |
 | `profile-ornith-q5` | Current Ornith Q5_K_M selection, b12182 engine, two 256K slots and GPU vision |
-| `profile-status` | Show selected and actual running profile |
+| `profile-status` | Verify the selected and running profile (Strata or llama.cpp) |
 | `download-qwen38-q3` | Prepare Q3 weights/projector/template before offline switching |
 | `download-qwen38-q4` | Prepare Q4 weights/projector/template before offline switching |
 | `download-ornith-q4` | Prepare pinned Ornith Q4_K_M weights/projector and history-fixed template |

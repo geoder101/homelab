@@ -5,7 +5,8 @@
 **NemoChonk-Nano-95B-A7B-Ultra via Strata** serves the existing `coder*` aliases
 with one request slot, a 512K server context (experimental scaling), zero
 MiB requested VRAM reserve and vision disabled. OpenCode uses 524288 context
-and 16384 output. `make backend-status` shows the active service. See the
+and 16384 output. `make profile-status` verifies the live Strata deployment;
+`make backend-status` gives a quick service check. See the
 [deployment report and rollback](deployments/20261223-nemochonk-ultra.md)
 and [client configuration](opencode.md).
 
@@ -15,9 +16,7 @@ and [client configuration](opencode.md).
 as profile **`ornith-q5`**. The running model, arguments and image ID were
 verified against the selected Quadlet with `make profile-status`.
 
-This section is the latest verified deployment snapshot. Run `make profile-status`
-for a live check. On future persistent selections, update this section and add a
-dated history entry below; preserve the previous configuration and comparisons.
+This section preserves the previous Ornith deployment for rollback.
 
 Deployment API/budget/history/vision/concurrency checks passed. Post-deployment
 native probes exposed some heading interpretation and one incorrect-path
