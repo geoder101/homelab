@@ -1,5 +1,8 @@
 # Coding Model Benchmark
 
+For the RTX 5090 Strata evaluation and an application-level benchmark plan,
+see [Strata trial and tuning](benchmarks/strata-20261222.md).
+
 For the current fully local concurrency experiments, use
 [capacity tuning](concurrency.md) and `scripts/tune-concurrency`. The original
 comparison procedure below remains useful for historical single-agent results.

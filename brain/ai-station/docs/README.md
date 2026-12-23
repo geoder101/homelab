@@ -6,6 +6,7 @@
 | Install or update the stack step by step | [operations.md](operations.md) |
 | Use `make` targets, managed state, client config | [automation.md](automation.md) |
 | See the current profile settings at a glance | [model-profile.md](model-profile.md) |
+| Connect OpenCode to Brain or use GPT-6.2 Sol | [opencode.md](opencode.md) |
 | Choose between capacity and precision profiles | [concurrency.md](concurrency.md) |
 | Understand the `coder-*` reasoning aliases | [reasoning-profiles.md](reasoning-profiles.md) |
 | Reproduce the coding-agent quality benchmarks | [benchmarking.md](benchmarking.md), [benchmarks/README.md](benchmarks/README.md) |
