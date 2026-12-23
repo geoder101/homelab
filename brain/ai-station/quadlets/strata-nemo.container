@@ -1,0 +1,33 @@
+[Unit]
+Description=AI Station Strata NemoChonk Ultra backend
+Conflicts=llama-coder.service vllm-coder.service
+After=llama-coder.service vllm-coder.service
+
+[Quadlet]
+DefaultDependencies=false
+
+[Container]
+Image=ghcr.io/niko1221/strata@sha256:8c1b3e72540e32d46bbf66100e08c8e09a7b2082c0dcddf094f764b7bcc51e42
+ContainerName=ai-station-strata-nemo
+Network=ai-station.network
+NetworkAlias=strata-nemo
+AddDevice=nvidia.com/gpu=all
+SecurityLabelDisable=true
+Volume=%h/.local/share/ai-station/strata-nemochonk-trial:/models:ro,Z
+Volume=ai-station-strata-nemo-data:/data
+Secret=ai-station-strata-key,type=env,target=API_KEY
+Environment=FAMILY=nemochonk MODEL=Ultra MODEL_PATH=/models/NemoChonk-Nano-95B-A7B-Ultra.strata
+Environment=CONTEXT=512k PARALLEL=1 VISION=off DRAFTING=off TUNE=skip
+Environment=STRATA_SET=vram_reserve_mib=0
+PodmanArgs=--ulimit=memlock=-1:-1 --shm-size=2g
+Exec=serve
+Pull=never
+StopTimeout=60
+
+[Service]
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=15min
+
+[Install]
+WantedBy=default.target

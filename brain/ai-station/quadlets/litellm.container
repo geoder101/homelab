@@ -1,6 +1,6 @@
 [Unit]
 Description=AI Station LiteLLM gateway
-After=ai-station.network llama-coder.container
+After=ai-station.network strata-nemo.container
 Requires=ai-station.network
 
 [Quadlet]
@@ -13,8 +13,9 @@ ContainerName=ai-station-litellm
 Network=ai-station.network
 NetworkAlias=litellm
 PublishPort=0.0.0.0:4000:4000
-Volume=%h/dev/projects/geoder101/ai-station/config/litellm-config.yaml:/app/config.yaml:ro,Z
+Volume=%h/dev/projects/geoder101/ai-station/config/litellm-strata.yaml:/app/config.yaml:ro,Z
 EnvironmentFile=%h/.config/ai-station/litellm.env
+Secret=ai-station-strata-key,type=env,target=STRATA_API_KEY
 Exec=--config /app/config.yaml --host 0.0.0.0 --port 4000
 Pull=never
 StopTimeout=30
