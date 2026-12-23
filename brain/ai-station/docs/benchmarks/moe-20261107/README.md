@@ -1,5 +1,9 @@
 # Five-candidate MoE comparison
 
+Historical run (2026-11-07). The controller requires a running llama.cpp/LiteLLM
+baseline; the measurements here used Qwen Q4 precision. See the
+[benchmark index](../README.md) for newer evaluations.
+
 This is the restarted, calibrated primary run. The initial host-launch probe
 in `../moe-20261107-native-context-v1` exposed a PWD/client-directory mismatch;
 its native scores are invalid and are not pooled here. Explicit OpenCode

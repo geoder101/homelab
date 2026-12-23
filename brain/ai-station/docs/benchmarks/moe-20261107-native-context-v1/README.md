@@ -1,4 +1,7 @@
-# Five-candidate MoE comparison
+# Five-candidate MoE comparison — initial calibration
+
+Historical calibration (2026-11-07). The [native launch was invalid](NATIVE-LAUNCH-INVALID.md);
+its scores are excluded from the [corrected run](../moe-20261107/README.md).
 
 Baseline: deployed Qwen3.8-27B UD-Q4_K_XL precision (two fixed 262144-token
 slots, GPU Q4 K/V, GPU vision, 16 GiB reusable RAM prompt cache).

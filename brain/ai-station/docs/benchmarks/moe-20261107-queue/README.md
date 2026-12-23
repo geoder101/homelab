@@ -1,9 +1,9 @@
 # Extended comparison queue
 
-The active control remains Qwen3.8-27B UD-Q4_K_XL precision. Controllers
-temporarily serve candidates during tests and restore the selected baseline
-after each trial. Promotion requires reviewing results; scheduling a variant
-does not select it for persistent deployment.
+This is the historical 2026-11-07 campaign plan. Its control was
+Qwen3.8-27B UD-Q4_K_XL precision. Controllers temporarily served candidates
+and restored the selected baseline after each trial. See the [scorecard](SUMMARY.md)
+for results and the [benchmark index](../README.md) for newer evaluations.
 
 ## Execution order
 
@@ -60,7 +60,7 @@ The launcher now supplies explicit OpenCode `--dir` and aligned PWD and checks
 fixture visibility. Qwen passed both corrected three-session controls before
 the primary comparison restarted; the original prompts/grader were unchanged.
 
-## Live progress
+## Campaign artifacts
 
 - `SUMMARY.md` / `SUMMARY.json`: automatically updated scorecards, including
   coding-task wall time alongside generation rate; partial runs are labelled.
@@ -69,7 +69,7 @@ the primary comparison restarted; the original prompts/grader were unchanged.
 - `../moe-20261107-batch2/status.json`: second batch's detailed runtime/results.
 - `../moe-20261107-tuning/status.json`: tuning configurations and measurements.
 
-Host journals:
+Host journals used during the campaign, if still available:
 
 ```bash
 journalctl --user -u ai-station-moe-download -u ai-station-moe-batch1 -u ai-station-benchmark-queue -f

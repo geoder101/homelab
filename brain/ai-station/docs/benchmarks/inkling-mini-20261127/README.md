@@ -3,8 +3,8 @@
 **Complete. Inkling 2 Mini is viable after tuning, but is not a clear default
 upgrade over Ornith Q5.** The tuned configuration matched the local coding/tool
 contracts and adds a validated single-agent 512K option, while decoding about
-44% more slowly than Ornith. Keep Ornith as the default; Mini is an interesting
-alternative when one larger context matters more than generation speed.
+44% more slowly than Ornith. The trial retained Ornith as the default at the
+time. See [model profile](../../model-profile.md) for the current deployment.
 
 All four controllers restored production and passed gateway inference smoke
 tests, including the negative 1M capacity attempt. Final profile verification:
@@ -135,7 +135,12 @@ zero-reasoning compatibility for existing `coder-off` clients.
 
 ## Reproduction
 
-Run on Brain (prefix with `flatpak-spawn --host` from toolbox):
+The controller requires the Ornith Q5 llama.cpp baseline. On Brain, switch
+with `make backend-ornith` and confirm `ornith-q5` with `make profile-status`
+before rerunning. The controller restores Ornith; if you started on Strata,
+switch back with `make backend-nemochonk` after all runs finish.
+
+Run on Brain (prefix the Python commands with `flatpak-spawn --host` from toolbox):
 
 ```bash
 python3 scripts/prepare-inkling-mini-trial
