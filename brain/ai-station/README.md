@@ -4,51 +4,56 @@ Declarative, rootless Podman deployment that turns the local AI workstation `bra
 
 ## Current deployment
 
-- llama.cpp provides the active OpenAI-compatible inference backend; vLLM is an optional NVFP4 profile.
-- LiteLLM is the single API gateway for OpenCode and other API clients.
-- Open WebUI is the browser interface and talks only to LiteLLM.
-- Podman Quadlets run as `geoder101` user systemd services.
+**NemoChonk Ultra on Strata** is the default backend on Brain's RTX 5090 since
+2026-12-23. It serves **one text-only request at a time** with a **512K-token
+context** (524,288 tokens, with experimental RoPE scaling).
+[Deployment verification](docs/deployments/20261223-nemochonk-ultra.md#512k-context-check)
+records long-context retrieval and the difference between cold and cached requests.
 
-The selected coding model is **Ornith-1.5-35B-A3B Q5_K_M on llama.cpp b12182**, profile `ornith-q5`, pinned in `config/models.lock.yaml`. It serves **two concurrent agents with 256K context each**, GPU Q4 K/V cache and GPU vision on the RTX 5090. LiteLLM exposes `coder-off`, `coder-low`, `coder-medium`, and `coder-xhigh`; `coder` remains medium-compatible. [Model settings and selection history](docs/model-profile.md) show the exact active server options and preserve the previous Qwen profile. [OpenCode configuration](docs/opencode.md) explains the existing aliases and limits. The [deployment verification report](docs/deployments/20261108-ornith-q5/README.md) records passed API checks and remaining native-probe limitations.
+**Ornith 1.5 Q5_K_M on llama.cpp b12182** (`ornith-q5`) is the retained
+alternative for **two concurrent 256K slots** and image input. vLLM is a
+separate optional NVFP4 profile. Run only one GPU backend at a time.
+See [model settings and selection history](docs/model-profile.md).
+
+LiteLLM exposes `coder-off`, `coder-low`, `coder-medium`, `coder-xhigh`, and
+the medium-compatible `coder`. The aliases stay the same when switching
+between Strata and Ornith; their reasoning controls and client limits differ.
+See [OpenCode configuration](docs/opencode.md).
 
 ## Architecture
 
 ```text
-OpenCode / LAN client / Tailscale client
-                 |
-       http://brain:4000/v1
-                 |
-             LiteLLM
-                 |
-      ai-station Podman network
-          |                 |
-   llama.cpp :8000    Open WebUI :8080
-          |                 |
-       RTX 5090       http://brain:3000
+API client  -> http://brain:4000/v1 -> LiteLLM -> selected inference backend
+Browser     -> http://brain:3000    -> Open WebUI -> LiteLLM
 ```
 
-Only LiteLLM and Open WebUI publish host ports. Inference backends are reachable only through the private Podman network.
+Rootless Podman Quadlets run as `geoder101` user systemd services. Only LiteLLM
+and Open WebUI publish host ports. LiteLLM reaches `strata-nemo:8080` or
+`llama-coder:8000` over the private Podman network, depending on the selection.
 
 ## Repository layout
 
 - `quadlets/`: declarative user-systemd container definitions.
-- `config/`: non-secret LiteLLM configuration and image lock file.
-- `docs/`: architecture, operating guide, ADRs, and benchmark procedure.
+- `config/`: backend-specific LiteLLM routing, profiles, and artifact locks.
+- [`docs/`](docs/README.md): architecture, operations, deployments, and benchmarks.
 - `scripts/`: host bootstrap, validation, and benchmark helpers.
 
-## Before deployment
+## Manage Brain
 
-On a deployed Brain, `make profile-ornith-q5` selects the current Q5 weights and b12182 engine.
-`make profile-ornith-q4` selects the earlier experimental Q4 candidate.
-`make profile-qwen38-q3` selects Qwen3.8 Q3 with three 256K agents and
-`make profile-qwen38-q4` restores Qwen3.8 Q4 with two 256K agents and llama.cpp b11960.
-`make profile-status` shows the current selection. Switch globally between tasks;
-the existing model aliases work in every profile.
+| To… | Run |
+| --- | --- |
+| List workflows | `make help` |
+| Verify the selected and running profile | `make profile-status` |
+| Check inference through LiteLLM | `make smoke` |
+| Switch to Ornith on llama.cpp | `make backend-ornith` |
+| Switch to NemoChonk Ultra on Strata | `make backend-nemochonk` |
 
-Start with `make help`. `make bootstrap` handles initial secrets and deployment;
-`make deploy` backs up WebUI, fetches/checks pinned artifacts, installs/reloads
-Quadlets and restarts the stack in readiness order. Host commands work from
-Fedora or toolbox automatically. See [automation and managed state](docs/automation.md)
-for all targets, backup policy, and Brain's simple native OpenCode configuration.
+Switch between tasks: inference pauses while the new model loads. The switch
+persists and updates Brain's native OpenCode settings; restart running OpenCode
+sessions afterward. See the [switching procedure](docs/deployments/20261223-nemochonk-ultra.md#switch-between-nemochonk-and-ornith).
 
-Read `docs/operations.md`. In particular, do not copy secrets into this repository and do not start the inference unit until `scripts/download-coder-candidate` has finished downloading the pinned model and chat template.
+For a fresh Strata install, follow [bootstrap and prerequisites](docs/operations.md#bootstrap):
+the NemoChonk model pack and Strata Podman secret must be provisioned separately
+before `make bootstrap`. For routine updates, `make deploy` backs up Open WebUI,
+prepares pinned artifacts, and restarts the selected stack in readiness order.
+Make wraps host-management commands automatically from Fedora toolbox.

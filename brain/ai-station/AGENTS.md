@@ -7,7 +7,7 @@ The [docs/](docs/README.md) directory is the index — read it for how-to. This 
 - **Active since 2026-12-23:** text-only NemoChonk Ultra via `strata-nemo` and `config/litellm-strata.yaml`; no CPU routing. `make start`/`restart`, status, logs and smoke now cover Strata. The llama.cpp profile/CPU procedures below describe the retained Ornith setup. See [Strata deployment and rollback](docs/deployments/20261223-nemochonk-ultra.md).
 
 - Host is Fedora `brain`, user `geoder101`; run host commands there, prefix with `flatpak-spawn --host` from toolbox, use `systemctl --user`.
-- Clients hit `coder-off`/`coder-low`/`coder-medium`/`coder-xhigh` through LiteLLM (`:4000/v1`); `coder` stays medium-compatible. Aliases and reasoning profiles: [concurrency.md](concurrency.md).
+- Clients hit `coder-off`/`coder-low`/`coder-medium`/`coder-xhigh` through LiteLLM (`:4000/v1`); `coder` stays medium-compatible. Aliases and reasoning profiles: [docs/opencode.md](docs/opencode.md).
 - **Run only one GPU backend at a time.** `llama-coder` and `vllm-coder` are retained alternatives. Switching also changes LiteLLM routing and its Quadlet `After` dependency.
 - `llama-fallback` is retained for the historical GGUF deployment; it is not routed or started by Strata. The old `make profile-*`/standby procedures are for that deployment only.
 - Retained GGUF profile: Ornith-1.5-35B-A3B **Q5_K_M** (`ornith-q5`), llama.cpp **b12182**, two 262144-token slots, GPU Q4 K/V + BF16 projector, 16 GiB RAM cache, temp 1.0, `ornith1.5-history-v1` template: [docs/model-profile.md](docs/model-profile.md).
@@ -30,7 +30,7 @@ The [docs/](docs/README.md) directory is the index — read it for how-to. This 
 - Deployment order: `create-secrets`, `pull-images`, `download-coder-candidate`, `validate-quadlets`, `install-quadlets`, `daemon-reload`. **Download before install/reload** (default units `WantedBy=default.target`); repo Quadlet edits need reinstall + reload + restart.
 - All containers `Pull=never`; `pull-images` pulls every digest in `config/images.lock.yaml`. Image changes must sync the lockfile, Quadlets and hardcoded digests (preflight rejects lockless images); model/chat-template lockfiles are records (except `images.lock.yaml` and `models.lock.yaml`) — keep filenames, revisions and directory names consistent when changing profiles.
 - Smoke-test after startup with `scripts/smoke-test` or `scripts/smoke-test http://192.168.1.11:4000` (URL excludes `/v1`); `/health/liveliness` alone does not exercise the backend.
-- Benchmarking (`scripts/run-coder-candidate gguf|nvfp4`) refuses to run while a backend is active: [docs/benchmarking.md](docs/benchmarking.md); `scripts/tune-concurrency` measures profiles and stops/restores the backend — run controllers single-threaded.
+- Stop Strata explicitly before running `scripts/run-coder-candidate`: the launcher only checks llama.cpp and vLLM. Follow the [candidate procedure](docs/benchmarks/README.md#historical-qwen38-single-agent-comparison) to restore the selected backend afterward. Run GPU benchmark controllers one at a time.
 
 ## Operational constraints
 
