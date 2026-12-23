@@ -11,11 +11,12 @@ The [docs/](docs/README.md) directory is the index — read it for how-to. This 
 - **Run only one GPU backend at a time.** `llama-coder` and `vllm-coder` are retained alternatives. Switching also changes LiteLLM routing and its Quadlet `After` dependency.
 - `llama-fallback` is retained for the historical GGUF deployment; it is not routed or started by Strata. The old `make profile-*`/standby procedures are for that deployment only.
 - Retained GGUF profile: Ornith-1.5-35B-A3B **Q5_K_M** (`ornith-q5`), llama.cpp **b12182**, two 262144-token slots, GPU Q4 K/V + BF16 projector, 16 GiB RAM cache, temp 1.0, `ornith1.5-history-v1` template: [docs/model-profile.md](docs/model-profile.md).
-- Selection persists to `config/coder-profiles.yaml`, runs between tasks, validates staged units and rolls back on failure; internal IDs stay `capacity`/`precision`, and selection is done via the `make profile-*` targets. `make backend-status` reports the active backend (GPU + profile, or CPU fallback); `make swap-active-cpu` / `make swap-active-gpu` temporarily reassign the GPU (documented in docs/operations.md).
+- `make backend-ornith` / `make backend-nemochonk` persist the selection in the installed Quadlets, smoke-test the new backend, roll back on failure and update Brain's OpenCode settings. `make backend-status` reports the active service. See the [switching procedure](docs/deployments/20261223-nemochonk-ultra.md#switch-between-nemochonk-and-ornith).
 - LiteLLM's Quadlet mounts `config/litellm-strata.yaml` from this checkout; `config/litellm-config.yaml` is retained for the Ornith rollback.
 
 ## Changes and verification
 
+- `make profile-status` checks the selected Strata service, LiteLLM routing mount, upstream model reachability, and running settings/image; see [verification](docs/deployments/20261223-nemochonk-ultra.md#check-the-live-profile).
 - Inkling Mini isolated trial: `scripts/prepare-inkling-mini-trial` verifies pinned downloads; `scripts/benchmark-inkling-mini` measures capacity/quality with CPU standby and Ornith recovery. Tuned result: 512K single / 2×256K, Q4 KV + microbatch 128, 21/21 coding, ~126 tok/s; Ornith retained. Pins, effort/vision diagnostics and rerun flags: [trial notes](docs/benchmarks/inkling-mini-20261127/README.md). Benchmark clients support the `inkling` sampling profile.
 - Strata serial evaluation: `python3 scripts/report-strata-trials RESULT_DIR` reads artifacts without starting a backend; queue, pins, and scoring are in the [Strata trial notes](docs/benchmarks/strata-20261222.md).
 - The [Strata OpenCode comparison](docs/benchmarks/strata-opencode-20261222.md) uses `scripts/benchmark-strata-opencode` to freeze and replay station tasks; `scripts/grade-strata-opencode` scores them in a CPU-only sandbox.
