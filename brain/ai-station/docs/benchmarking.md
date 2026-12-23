@@ -3,11 +3,13 @@
 For the RTX 5090 Strata evaluation and an application-level benchmark plan,
 see [Strata trial and tuning](benchmarks/strata-20261222.md).
 
-For the current fully local concurrency experiments, use
+For the historical llama.cpp concurrency experiments, use
 [capacity tuning](concurrency.md) and `scripts/tune-concurrency`. The original
 comparison procedure below remains useful for historical single-agent results.
 
-Choose coding profiles empirically rather than treating parameter count or maximum advertised context as quality. The current comparison and selected Qwen3.8 profile are recorded in `docs/benchmarks/README.md`, `docs/benchmark-results.md` and `docs/model-profile.md`.
+Choose coding profiles empirically rather than treating parameter count or
+maximum advertised context as quality. See the [benchmark index](benchmarks/README.md)
+for results and [model profile](model-profile.md) for the active configuration.
 
 ## Constraints
 
