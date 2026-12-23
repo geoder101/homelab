@@ -12,7 +12,7 @@ API_URL := $(patsubst %/,%,$(BASE_URL))/v1
         start restart status logs smoke verify verify-stress verify-budgets \
         verify-history verify-concurrency audit validate-home client-check client-smoke client-concurrency backup-webui deploy bootstrap \
         profile-qwen38-q3 profile-qwen38-q4 profile-ornith-q4 profile-ornith-q5 profile-status \
-        backend-status \
+        backend-nemochonk backend-ornith backend-status \
         swap-active-cpu swap-active-gpu \
         download-qwen38-q3 download-qwen38-q4 download-ornith-q4 download-ornith-q5 benchmark-status
 
@@ -27,6 +27,8 @@ help:
 	  '  make profile-qwen38-q4 Select Qwen3.8-27B UD-Q4_K_XL, b11960, two 256K agents' \
 	  '  make profile-ornith-q4 Experimental Ornith 1.5-35B-A3B Q4_K_M, b11960, two 256K agents' \
 	  '  make profile-ornith-q5 Select Ornith 1.5-35B-A3B Q5_K_M, b12182, two 256K agents' \
+	  '  make backend-ornith    Switch to the retained Ornith Q5 profile and update Brain OpenCode' \
+	  '  make backend-nemochonk Switch to NemoChonk Ultra via Strata and update Brain OpenCode' \
 	  '  make profile-status    Show selected and running profile' \
 	  '  make backend-status    Show which backend is serving (GPU profile / CPU fallback)' \
 	  '  make swap-active-cpu   Hand inference to the CPU fallback (free the GPU for another task)' \
@@ -83,6 +85,10 @@ profile-ornith-q5:
 	$(HOST) python3 "$(ROOT)/scripts/switch-coder-profile" ornith-q5 --base-url "$(BASE_URL)"
 profile-status:
 	$(HOST) python3 "$(ROOT)/scripts/switch-coder-profile" --status
+backend-ornith:
+	$(HOST) python3 "$(ROOT)/scripts/coder_backend.py" ornith
+backend-nemochonk:
+	$(HOST) python3 "$(ROOT)/scripts/coder_backend.py" nemochonk
 backend-status:
 	$(HOST) "$(ROOT)/scripts/backend-status"
 swap-active-cpu:
@@ -104,9 +110,9 @@ start:
 restart:
 	$(HOST) "$(ROOT)/scripts/start-stack" restart "$(BASE_URL)" "$(WEBUI_URL)"
 status:
-	$(HOST) systemctl --user --no-pager status strata-nemo litellm open-webui
+	$(HOST) bash -ec 'backend=$$(python3 "$$1/scripts/coder_backend.py" service); systemctl --user --no-pager status "$$backend" litellm open-webui' _ "$(ROOT)"
 logs:
-	$(HOST) journalctl --user -u strata-nemo -f
+	$(HOST) bash -ec 'backend=$$(python3 "$$1/scripts/coder_backend.py" service); exec journalctl --user -u "$$backend" -f' _ "$(ROOT)"
 smoke:
 	$(HOST) "$(ROOT)/scripts/smoke-test" "$(BASE_URL)"
 verify:
