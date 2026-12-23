@@ -74,13 +74,13 @@ updated by these commands.
 
 ## First install
 
-For a new install with the pinned image and local model pack in place, create
-the shared upstream credential once in the host user's Podman secret store:
+Follow the [bootstrap instructions](../operations.md#bootstrap) for the model
+pack and installation workflow. Create the shared upstream credential once in
+the host user's Podman secret store:
 
 ```bash
 openssl rand -hex 32 | tr -d '\n' | podman secret create ai-station-strata-key -
 ```
 
-Do not include a trailing newline in the credential. Run
-`scripts/install-quadlets`, `systemctl --user daemon-reload` and
-`scripts/start-stack restart` on the host. `scripts/smoke-test` exercises inference.
+Do not include a trailing newline in the credential. `make bootstrap` creates
+the separate LiteLLM and Open WebUI secret files.

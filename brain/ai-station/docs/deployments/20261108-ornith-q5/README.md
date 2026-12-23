@@ -1,5 +1,8 @@
 # Ornith Q5 deployment verification — 2026-11-08
 
+This report records the November deployment. [NemoChonk Ultra on Strata](../20261223-nemochonk-ultra.md)
+superseded it on 2026-12-23. Ornith Q5 remains the retained llama.cpp alternative.
+
 Selected profile: `ornith-q5`, `Ornith-1.5-35B-Q5_K_M.gguf`, llama.cpp
 b12182 (`fd27b2034905f8dadd8bd6d2cc44595f4929d391`), two fixed 262144-token
 slots, GPU Q4 K/V, GPU BF16 projector, 16 GiB RAM prompt cache and the pinned
@@ -15,7 +18,7 @@ streaming/tool history, hard reasoning ceilings, image input, concurrent
 requests and actual OpenCode sessions. An output's final `complete`/`passed`
 entry or process result is authoritative; existence alone is not a pass.
 
-Rollback to the retained baseline: `make profile-qwen38-q4`. It selects both
+The rollback to the Qwen baseline at the time was `make profile-qwen38-q4`. It selects both
 Qwen Q4 weights and llama.cpp b11960, rather than retaining the newer engine.
 `make profile-status` compares the current selection, arguments and image ID
 with the running container. Current settings and dated selection history
@@ -59,9 +62,9 @@ The same 0.6 pilot then ran the coding/tool suite at a 16K total output cap and
 6144 thinking budget. Seed 42 passed; seed 43 failed `retry_delay` by calling
 `math.ldexp` without handling `OverflowError` for a huge attempt value. The
 pilot stopped before seed 44; see `t06-seed42.json` and `t06-seed43.json`.
-**Temperature 1.0 remains deployed**, matching the winning benchmark configuration.
+**The Ornith Q5 profile retained temperature 1.0**, matching the winning benchmark configuration.
 
-The user-requested Q5 deployment remains active. Its prior 21/21 coding and
+Q5 was kept after these checks. Its prior 21/21 coding and
 6/6 native benchmark results refer to the frozen campaign inputs; they are
 not relabelled or combined with these changed-document deployment diagnostics.
-Rollback remains available with `make profile-qwen38-q4`.
+For today's Strata ↔ Ornith switch, use the [backend switching procedure](../20261223-nemochonk-ultra.md#switch-between-nemochonk-and-ornith).
