@@ -1,8 +1,8 @@
 # Automation, managed state, and Brain's native OpenCode client
 
-The current three-agent profile and local-only tuning measurements are in
-[capacity tuning](concurrency.md). The client section below records the earlier
-native-client setup; capacity tuning preserves its 256K per-agent limits.
+See [model profile](model-profile.md) for the active Strata deployment and
+retained llama.cpp profiles. For the historical three-agent measurements,
+see [capacity tuning](concurrency.md).
 
 ## Makefile entry points
 
@@ -21,25 +21,27 @@ and toolbox installation are interchangeable.
 ### Initial deployment and routine updates
 
 ```bash
-make bootstrap    # first installation: create secrets, then deploy
+make bootstrap    # first installation, after provisioning prerequisites
 make deploy       # subsequent deployments; existing secrets are retained
 ```
 
 `bootstrap` calls the existing secret generator, which refuses to overwrite
-existing secrets. On an already configured host, use `deploy`. The one-time
-linger setup remains an explicit administrative command documented in
-[operations](operations.md); Make does not request sudo.
+existing secret files. On an already configured host, use `deploy`. Provision
+the Strata model pack and Podman secret separately and enable user lingering
+as described in [bootstrap](operations.md#bootstrap).
 
 `deploy` executes these operations in order:
 
 1. Back up existing Open WebUI data while its service is stopped; resume it
    if it was running. On initial installation, absent UI data is skipped.
 2. Pull the pinned images recorded in `config/images.lock.yaml`.
-3. Download the pinned default model, projector and chat template.
+3. Download the pinned GGUF model, projector and chat template required by
+   preflight, even when Strata is selected.
 4. Verify local artifacts and run the Fedora Quadlet generator; only then
    install the Quadlets.
 5. Reload user systemd.
-6. Restart llama-coder and wait for its real `/health` readiness endpoint.
+6. Restart the selected backend and wait for readiness (Strata's Podman
+   healthcheck or llama.cpp's `/health` endpoint).
 7. Restart LiteLLM and wait for gateway liveness, then restart Open WebUI and
    wait for its `/health` endpoint.
 8. Perform actual inference through LiteLLM with the existing smoke test.
@@ -52,7 +54,7 @@ services. Individual steps remain available:
 | --- | --- |
 | `secrets` | Initial secret-file creation only |
 | `pull` | Pull pinned images from `config/images.lock.yaml` |
-| `download` | Download default GGUF, projector and template |
+| `download` | Download the saved GGUF profile's model, projector and template |
 | `download-template` | Download/check only the selected template |
 | `preflight` | Hash artifacts; check lock/Quadlet agreement, default images and secret-file presence |
 | `validate` | Fedora user Quadlet generator dry-run; no artifact requirement |
@@ -61,23 +63,25 @@ services. Individual steps remain available:
 | `start` / `restart` | Readiness-ordered stack start/restart |
 | `status` / `logs` | Service status / follow backend journal |
 | `backend-status` | Active backend: GPU + profile, or CPU fallback |
-| `swap-active-cpu` | Hand inference to the CPU fallback, free the GPU |
-| `swap-active-gpu` | Restore inference to the GPU backend |
+| `swap-active-cpu` | llama.cpp only: hand inference to the CPU fallback |
+| `swap-active-gpu` | llama.cpp only: restore inference to the GPU backend |
 | `backup-webui` | Consistent private archive of persistent UI data |
 | `smoke` | Quick real inference through LiteLLM |
-| `audit` | Installed LiteLLM serialization checks, with mocked HTTP transport |
-| `verify` | Live alias, reasoning, streaming and tool round trips |
-| `verify-stress` | Verification plus bounded coding-plan tasks |
-| `verify-budgets` | Exercise the low/medium thinking ceilings |
-| `verify-history` | Tool-error recovery and embedded local image request |
+| `audit` | llama.cpp routing: LiteLLM serialization checks, with mocked HTTP transport |
+| `verify` | llama.cpp: live alias, reasoning, streaming and tool round trips |
+| `verify-stress` | llama.cpp: verification plus bounded coding-plan tasks |
+| `verify-budgets` | llama.cpp: exercise low/medium hard thinking ceilings |
+| `verify-history` | llama.cpp: tool-error recovery and embedded local image request |
 | `client-check` | Resolve and check Brain's native OpenCode settings and models |
 | `client-smoke` | A real OpenCode off-profile request, with JSON streaming events |
-| `verify-concurrency` | Concurrent streaming through the actual LiteLLM gateway |
+| `verify-concurrency` | llama.cpp: concurrent streaming through LiteLLM |
 | `client-concurrency` | Three independent native OpenCode read-only tool sessions |
 | `profile-qwen38-q3` | Qwen3.8-27B UD-Q3_K_XL, b11960, three 256K slots (internal ID `capacity`) |
 | `profile-qwen38-q4` | Qwen3.8-27B UD-Q4_K_XL, b11960, two 256K slots (internal ID `precision`) |
 | `profile-ornith-q4` | Experimental Ornith Q4_K_M, b11960, two 256K slots (internal ID `ornith`) |
-| `profile-ornith-q5` | Current Ornith Q5_K_M selection, b12182 engine, two 256K slots and GPU vision |
+| `profile-ornith-q5` | Retained Ornith Q5_K_M GGUF profile, b12182 engine, two 256K slots and GPU vision |
+| `backend-ornith` | Switch to retained Ornith Q5 and update Brain OpenCode |
+| `backend-nemochonk` | Switch to NemoChonk Ultra via Strata and update Brain OpenCode |
 | `profile-status` | Verify the selected and running profile (Strata or llama.cpp) |
 | `download-qwen38-q3` | Prepare Q3 weights/projector/template before offline switching |
 | `download-qwen38-q4` | Prepare Q4 weights/projector/template before offline switching |
@@ -85,7 +89,9 @@ services. Individual steps remain available:
 | `download-ornith-q5` | Prepare the selected Q5 weights/projector and history-fixed template |
 | `validate-home` | Validate the two separate offline Downloads copies |
 
-The model-specific `profile-*` targets are the canonical selection commands.
+Use the [backend switch](deployments/20261223-nemochonk-ultra.md#switch-between-nemochonk-and-ornith)
+to move between Strata and Ornith. The model-specific `profile-*` targets
+select among GGUF profiles.
 The earlier targets have been removed: replace `profile-capacity` with
 `profile-qwen38-q3`, `profile-precision` with `profile-qwen38-q4`, and
 `profile-ornith` with `profile-ornith-q4`. Each `profile-*` now has a matching
@@ -93,6 +99,9 @@ The earlier targets have been removed: replace `profile-capacity` with
 `download-ornith-q4`, `download-ornith-q5`), so no profile lacks a download target.
 The internal profile IDs in existing model records stay `capacity`, `precision`
 and `ornith`, so historical selections and direct script commands remain valid.
+
+For live Strata checks use `make profile-status`, `make smoke`, and the
+[512K retrieval probe](deployments/20261223-nemochonk-ultra.md#512k-context-check).
 
 Gateway tests default to `http://brain.local:4000`. Override it without `/v1`:
 
@@ -104,17 +113,17 @@ make verify BASE_URL=http://brain.local:4000
 `BASE_URL` changes the probe address, not LiteLLM routing or client settings.
 `WEBUI_URL` controls the UI health probe and defaults to `http://127.0.0.1:3000`.
 
-Profile switching checks artifacts/units before applying changes, snapshots the
+GGUF profile switching checks artifacts/units before applying changes, snapshots the
 previous state, restarts only the backend and gateway, and rolls back on failure.
 It persists the selection in the checkout and installed unit; `make download`
 and `make deploy` follow it. Run between tasks. See
 [global profile switching](concurrency.md#global-profile-switching) for details.
 `HOST=` can explicitly disable the toolbox wrapper; normally leave it automatic.
 
-The workflow targets the default **llama.cpp** deployment. Startup refuses
-an active vLLM service, running vLLM container or GPU benchmark candidate.
-Alternative GPU benchmarking and persistent NVFP4 switching retain their
-separate explicit procedures in `docs/benchmarking.md` and `docs/operations.md`.
+Install and startup follow the installed backend selection; a fresh install
+defaults to Strata. Startup refuses an active vLLM service, running vLLM
+container or the standard GPU candidate container. See the
+[benchmark index](benchmarks/README.md) for isolated NVFP4 and GGUF trials.
 
 ### Artifact preflight
 
@@ -133,6 +142,9 @@ Preflight reads the model, chat-template and image lockfiles and checks:
   lock and already present in Podman storage. Optional backend weights are not
   required for the default deployment.
 - Both required secret files exist. Their values are not read or printed.
+
+These are GGUF and shared-stack checks; preflight does not validate the Strata
+model pack or Podman secret. Provision those before starting Strata.
 
 Preflight performs no download, model loading or service changes. For a
 deliberate embedded-template rollback, set the model lock's `chat_template` to

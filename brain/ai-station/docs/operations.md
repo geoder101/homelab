@@ -8,7 +8,8 @@ The llama.cpp profile and CPU standby procedures below apply to the Ornith deplo
 Run host-management commands from a host terminal. From toolbox, prefix them with `flatpak-spawn --host`.
 
 The [Makefile workflow](automation.md) wraps these commands automatically:
-`make help`, `make bootstrap` for first setup, or `make deploy` for updates.
+`make help`, `make bootstrap` for first setup after provisioning the prerequisites
+below, or `make deploy` for updates.
 The lower-level commands below remain available. Quadlet installation now
 includes an artifact/image preflight and generator validation. Brain's active
 native OpenCode config and its restart instructions are documented separately
@@ -16,19 +17,27 @@ in [automation](automation.md#brains-simple-native-opencode-configuration).
 
 ## Bootstrap
 
-1. Generate secret files with `scripts/create-secrets`.
-2. Enable lingering once with `sudo loginctl enable-linger geoder101`.
-3. Pull locked images with `scripts/pull-images`.
-4. Run `scripts/download-coder-candidate` to download the profile selected in `config/models.lock.yaml`. Current `ornith-q5` downloads pinned Q5_K_M weights and projector into `~/.local/share/ai-station/models/ornith-1.5-35b-gguf-q5` and prepares the checksum-pinned history-fixed template. The earlier experimental `ornith` profile downloads Q4 into the unsuffixed directory. Both model families store their external templates under `~/.local/share/ai-station/chat-templates/`; `scripts/download-chat-template` follows the selected family.
-5. Run `scripts/validate-quadlets`.
-6. Copy Quadlets with `scripts/install-quadlets`.
-7. Reload and start `llama-coder`, then `litellm`, then `open-webui`.
+1. Enable lingering once with `sudo loginctl enable-linger geoder101`.
+2. Put `NemoChonk-Nano-95B-A7B-Ultra.strata` in
+   `~/.local/share/ai-station/strata-nemochonk-trial/` and create the
+   [`ai-station-strata-key` Podman secret](deployments/20261223-nemochonk-ultra.md#first-install)
+   as the host user. The bootstrap does not provision either one. Strata
+   downloads its managed engine into a persistent volume on first start.
+3. Run `make bootstrap`. It creates the LiteLLM and Open WebUI secret files,
+   pulls pinned images, downloads the retained GGUF assets required by
+   preflight, installs/reloads Quadlets, starts the selected stack in readiness
+   order, and runs an inference smoke test. Use `make deploy` if the secret
+   files already exist.
 
-`llama-coder`, `litellm` and `open-webui` have `[Install]` sections and start with the user systemd session after `daemon-reload`. The alternative `vllm-coder` has no automatic-start section. Finish the model download before installing/reloading the Quadlets. To prevent automatic startup, remove the unit's `WantedBy` entry and reload; generated Quadlet services cannot be disabled with `systemctl disable`.
+A fresh install selects Strata. Subsequent installs preserve the selection in
+the installed LiteLLM Quadlet. Only the selected GPU backend plus LiteLLM and
+Open WebUI are set to start automatically. Finish provisioning artifacts before
+install/reload; Quadlet `WantedBy` units can start automatically. Generated
+Quadlet services cannot be disabled with `systemctl disable`.
 
 ## Select or upgrade the GGUF backend
 
-For an already deployed stack, use `make profile-ornith-q5` (current Q5/b12182
+With the llama.cpp backend selected, use `make profile-ornith-q5` (retained Q5/b12182
 selection), `make profile-qwen38-q4` (retained Qwen3.8 Q4/b11960),
 `make profile-qwen38-q3` (Qwen3.8 Q3/b11960), or `make profile-ornith-q4`
 (earlier experimental Q4 candidate) to
@@ -37,26 +46,10 @@ select a persistent global profile. All retain
 smoke-test and restore the previous profile on failure. `make profile-status`
 checks the running selection. See [switching](concurrency.md#global-profile-switching).
 
-Run from the repository on the host:
+To redeploy the selected GGUF profile, run `make deploy`. Use `make logs` to
+follow the selected backend's journal. Downloads resume when rerun.
 
-```bash
-scripts/pull-images
-scripts/download-coder-candidate
-scripts/validate-quadlets
-scripts/install-quadlets
-systemctl --user daemon-reload
-systemctl --user stop vllm-coder
-systemctl --user restart llama-coder
-systemctl --user restart litellm
-journalctl --user -u llama-coder -f
-# After llama.cpp reports that startup is complete:
-scripts/smoke-test
-scripts/smoke-test http://192.168.1.11:4000
-```
-
-Downloads resume when rerun. Previous checkpoints are retained. The API model alias remains `coder`.
-
-The selected Ornith Q5 profile uses llama.cpp b12182, **two fixed 256K slots**
+The retained Ornith Q5 profile uses llama.cpp b12182, **two fixed 256K slots**
 (524,288 aggregate tokens), Q5_K_M weights, GPU Q4 K/V, GPU vision and a
 16 GiB RAM prompt cache. Medium is the default alias; MTP is disabled.
 The pinned Ornith template preserves and normalizes supplied reasoning;
@@ -66,7 +59,9 @@ See [current settings, exact server options and preserved selection history](mod
 
 ### Optional NVFP4 profile
 
-Download with `scripts/download-qwen38-candidates nvfp4`. To use the alternative profile, stop `llama-coder`, start `vllm-coder`, change LiteLLM's `api_base` to `http://vllm-coder:8000/v1` and restart LiteLLM. Set every OpenCode client's context to `163840`. For persistent selection across boot, move the `[Install] WantedBy=default.target` section from `llama-coder.container` to `vllm-coder.container`, update LiteLLM's `After` dependency, and reinstall/reload Quadlets. Never enable both GPU backends together.
+The optional `vllm-coder` Quadlet is outside the managed Strata/llama.cpp
+switching workflow. To evaluate NVFP4 without changing the installed selection,
+follow the [isolated candidate procedure](benchmarks/README.md#historical-qwen38-single-agent-comparison).
 
 The installed optional vLLM Quadlet still uses one sequence, calibrated FP8 KV
 and utilization 0.94. Native 256K did not fit that profile. A separate **tested
@@ -76,7 +71,10 @@ Quadlet. Reproduce it with `scripts/tune-concurrency`; see [results](concurrency
 
 ### OpenCode context limit
 
-On every OpenCode client using any `brain/coder-*` model (or legacy `brain/coder`), set the following in its `opencode.jsonc`, then quit and restart OpenCode:
+The backend switch updates Brain's existing native OpenCode config. For other
+clients, set limits explicitly for the backend in use: `524288` context for
+Strata or `262144` for llama.cpp, with `16384` output on both. For example,
+with llama.cpp selected, set the following in `opencode.jsonc` and restart OpenCode:
 
 ```jsonc
 "limit": {
@@ -226,11 +224,9 @@ Use model `coder-medium` (or `coder-off`, `coder-low`, `coder-xhigh`, legacy `co
 
 ```bash
 systemctl --user daemon-reload
-systemctl --user start llama-coder
-systemctl --user start litellm
-systemctl --user start open-webui
-systemctl --user status llama-coder litellm open-webui
-journalctl --user -u llama-coder -f
+make start    # selected backend, LiteLLM, then Open WebUI
+make status
+make logs
 ```
 
 ## Firewall
@@ -252,7 +248,7 @@ The active Wi-Fi interface `wlp9s0` was in zone `public` during the 2026-10-28 i
 Check each layer from a host terminal:
 
 ```bash
-systemctl --user status litellm llama-coder
+make status
 podman port ai-station-litellm
 ss -lnt 'sport = :4000'
 curl --noproxy '*' --max-time 5 http://127.0.0.1:4000/health/liveliness
