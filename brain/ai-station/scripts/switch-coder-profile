@@ -22,9 +22,12 @@ import urllib.request
 
 import yaml
 
+from coder_backend import selected_backend
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MODEL = pathlib.Path('config/models.lock.yaml')
 UNIT = pathlib.Path('quadlets/llama-coder.container')
+STRATA_ROUTING = pathlib.Path('config/litellm-strata.yaml')
 
 
 def run(*args, capture=True):
@@ -71,11 +74,52 @@ def image_reference(key):
     return image['source'].rsplit(':', 1)[0] + '@' + image['digest']
 
 
-def image_matches(unit_text):
+def image_matches(unit_text, container='ai-station-llama-coder'):
     reference = next(line[6:] for line in unit_text.splitlines() if line.startswith('Image='))
     expected = run('podman', 'image', 'inspect', '--format', '{{.Id}}', reference).strip()
-    actual = run('podman', 'inspect', '--format', '{{.Image}}', 'ai-station-llama-coder').strip()
+    actual = run('podman', 'inspect', '--format', '{{.Image}}', container).strip()
     return expected.removeprefix('sha256:') == actual.removeprefix('sha256:')
+
+
+def strata_status():
+    unit = (ROOT / 'quadlets/strata-nemo.container').read_text()
+    settings = dict(item.split('=', 1) for line in unit.splitlines()
+                    if line.startswith('Environment=') for item in shlex.split(line[12:]))
+    fields = ('FAMILY', 'MODEL', 'MODEL_PATH', 'CONTEXT', 'PARALLEL', 'VISION', 'STRATA_SET')
+    model = yaml.safe_load((ROOT / STRATA_ROUTING).read_text())['model_list']
+    route = next(entry['litellm_params'] for entry in model if entry['model_name'] == 'coder-medium')
+    model_id = route['model'].split('/', 1)[1]
+    print(f"Selected: {model_id} (Strata); {settings['PARALLEL']} x {settings['CONTEXT']} tokens; vision {settings['VISION']}", flush=True)
+    for service in ('strata-nemo', 'litellm'):
+        if not active(service):
+            print(f'Running: {service}.service is inactive')
+            return 1
+
+    gateway = 'ai-station-litellm'
+    container = 'ai-station-strata-nemo'
+    mounts = json.loads(run('podman', 'inspect', '--format', '{{json .Mounts}}', gateway))
+    routing_matches = any(m['Destination'] == '/app/config.yaml'
+                          and pathlib.Path(m['Source']).resolve() == (ROOT / STRATA_ROUTING).resolve()
+                          for m in mounts)
+    settings_match = run('podman', 'exec', container, 'printenv', *fields).splitlines() == [settings[key] for key in fields]
+    image_match = ('Image=' + image_reference('strata')) in unit.splitlines() and image_matches(unit, container)
+
+    # Check the model advertised by Strata from the gateway network, with its upstream credential.
+    probe = '''import json, os, sys, urllib.request
+try:
+    headers = {'Authorization': 'Bearer ' + os.environ['STRATA_API_KEY']}
+    request = urllib.request.Request(sys.argv[1] + '/models', headers=headers)
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with opener.open(request, timeout=5) as response:
+        sys.exit(not any(m['id'] == sys.argv[2] for m in json.load(response)['data']))
+except (OSError, ValueError, KeyError):
+    sys.exit(1)
+'''
+    reachable = subprocess.run(['podman', 'exec', gateway, 'python', '-c', probe, route['api_base'], model_id],
+                               capture_output=True).returncode == 0
+    print(f'Running: {model_id} reachable: {reachable}; routing mount matches: {routing_matches}; '
+          f'settings match: {settings_match}; image matches: {image_match}')
+    return 0 if all((reachable, routing_matches, settings_match, image_match)) else 1
 
 
 def render(model_text, unit_text, name, profile):
@@ -196,7 +240,12 @@ def main():
     current_text = (ROOT / MODEL).read_text()
     current = yaml.safe_load(current_text)['models']['coder']
     if args.status:
+        if selected_backend() == 'nemochonk':
+            return strata_status()
         print(f"Selected: {current.get('profile', 'custom')}; {current.get('parallel', 1)} x {current['context']} tokens; {current['quantization']}")
+        if not active('llama-coder') or not active('litellm'):
+            print('Running: llama-coder or LiteLLM service is inactive')
+            return 1
         props = backend('/props')
         matches = (props['model_path'].endswith('/' + current['file'])
             and props['total_slots'] == current.get('parallel', 1)
@@ -213,6 +262,12 @@ def main():
         return 0 if matches else 1
     if not args.profile:
         parser.error('Choose a profile, or use --status')
+    if not args.check:
+        if args.profile == 'ornith-q5' and current.get('profile') == 'ornith-q5':
+            run(sys.executable, str(ROOT / 'scripts/coder_backend.py'), 'ornith', capture=False)
+            return 0
+        if selected_backend() == 'nemochonk':
+            raise RuntimeError('Switch to the installed llama.cpp profile first with make backend-ornith')
     state = pathlib.Path.home() / '.local/share/ai-station'
     lock = (state / 'tune-concurrency.lock').open('a')
     try:

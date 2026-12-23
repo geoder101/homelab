@@ -7,6 +7,8 @@ package installation, config writes, or OmO commands are performed here.
 import json
 import subprocess
 
+from coder_backend import selected_backend
+
 
 def output(*args):
     return subprocess.check_output(['opencode', *args], text=True)
@@ -22,6 +24,8 @@ def main():
     print('Defaults: medium / small off; no external plugins; built-in providers available')
     verbose = output('models', 'brain', '--verbose')
     models = {}
+    is_strata = selected_backend() == 'nemochonk'
+    context = 524288 if is_strata else 262144
     decoder = json.JSONDecoder()
     while '{' in verbose:
         start = verbose.index('{')
@@ -30,12 +34,15 @@ def main():
         models[model['id']] = model
     assert set(models) == {'coder', 'coder-off', 'coder-low', 'coder-medium', 'coder-xhigh'}
     for name, model in sorted(models.items()):
-        assert model['limit']['context'] == 524288 and model['limit']['output'] == 16384
+        assert model['limit']['context'] == context and model['limit']['output'] == 16384
         assert not model.get('variants'), (name, model.get('variants'))
         assert model['capabilities']['toolcall'] is True
         if name != 'coder-off':
             assert model['capabilities']['interleaved'] == {'field': 'reasoning_content'}
-        print(f'{name}: 524288 context / 16384 output; no variants; tools enabled')
+        settings = config['provider']['brain']['models'][name]
+        assert settings['attachment'] is not is_strata
+        assert settings['modalities']['input'] == (['text'] if is_strata else ['text', 'image'])
+        print(f'{name}: {context} context / 16384 output; tools enabled; image input: {not is_strata}')
     for name in ('build', 'plan', 'explore', 'title', 'summary', 'compaction'):
         agent = json.loads(output('debug', 'agent', name))
         model = agent.get('model') or {'providerID': 'brain', 'modelID': 'coder-medium'}
