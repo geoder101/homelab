@@ -2,7 +2,7 @@
 """Report which backend is currently serving inference (read-only).
 
 Prints one line:
-  GPU: <profile>        llama-coder active (with the selected profile)
+  GPU: <profile>        Strata or llama-coder active
   CPU: fallback         llama-fallback active (GPU backend down)
   DOWN: no active backend  neither backend is running
 
@@ -32,7 +32,9 @@ def profile():
 
 
 def main():
-    if active('llama-coder'):
+    if active('strata-nemo'):
+        print('GPU: nemochonk-ultra')
+    elif active('llama-coder'):
         print(f"GPU: {profile()}")
     elif active('llama-fallback'):
         print("CPU: fallback")

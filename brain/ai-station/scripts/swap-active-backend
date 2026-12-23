@@ -19,6 +19,12 @@ set -euo pipefail
 target="${1:-}"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+if [[ -f "${root}/quadlets/litellm.container" ]] &&
+   grep -q 'litellm-strata.yaml' "${root}/quadlets/litellm.container"; then
+    printf 'CPU handoff is not configured in the Strata deployment. See docs/deployments/20261223-nemochonk-ultra.md.\n' >&2
+    exit 1
+fi
+
 # LiteLLM binds its port before its router is ready; wait for liveness so the
 # trailing smoke-test never hits a half-started gateway (connection reset).
 wait_litellm_ready() {

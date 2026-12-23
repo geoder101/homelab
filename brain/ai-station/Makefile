@@ -104,9 +104,9 @@ start:
 restart:
 	$(HOST) "$(ROOT)/scripts/start-stack" restart "$(BASE_URL)" "$(WEBUI_URL)"
 status:
-	$(HOST) systemctl --user --no-pager status llama-coder litellm open-webui
+	$(HOST) systemctl --user --no-pager status strata-nemo litellm open-webui
 logs:
-	$(HOST) journalctl --user -u llama-coder -f
+	$(HOST) journalctl --user -u strata-nemo -f
 smoke:
 	$(HOST) "$(ROOT)/scripts/smoke-test" "$(BASE_URL)"
 verify:
