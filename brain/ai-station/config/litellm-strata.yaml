@@ -1,0 +1,24 @@
+# Stable OpenCode aliases, backed only by the local Strata GPU service.
+model_list:
+  - model_name: coder
+    litellm_params: &strata
+      model: openai/nemochonk-ultra
+      api_base: http://strata-nemo:8080/v1
+      api_key: os.environ/STRATA_API_KEY
+      reasoning_effort: high
+      max_tokens: 16384
+  - model_name: coder-medium
+    litellm_params:
+      <<: *strata
+  - model_name: coder-off
+    litellm_params:
+      <<: *strata
+      reasoning_effort: none
+  - model_name: coder-low
+    litellm_params:
+      <<: *strata
+      reasoning_effort: low
+  - model_name: coder-xhigh
+    litellm_params:
+      <<: *strata
+      reasoning_effort: xhigh
