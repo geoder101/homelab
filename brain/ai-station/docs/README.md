@@ -4,6 +4,7 @@
 | --- | --- |
 | Understand the system, network, storage layout | [architecture.md](architecture.md) |
 | Install or update the stack step by step | [operations.md](operations.md) |
+| Switch Brain between Ornith and NemoChonk | [Backend switching](deployments/20261223-nemochonk-ultra.md#switch-between-nemochonk-and-ornith) |
 | Use `make` targets, managed state, client config | [automation.md](automation.md) |
 | See the current profile settings at a glance | [model-profile.md](model-profile.md) |
 | Connect OpenCode to Brain or use GPT-6.2 Sol | [opencode.md](opencode.md) |

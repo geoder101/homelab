@@ -45,7 +45,34 @@ aliases while keeping the 16384 output limit. The benchmark measures retrieval
 with one request active and an intact cache; cold work or cache misses can
 take minutes. It does not measure general coding quality at 512K.
 
-## Reinstall or roll back
+## Check the live profile
+
+Run `make profile-status` to verify that the running Strata container's
+settings and image match the selected Quadlet, LiteLLM has the Strata routing
+file mounted, and the expected model is reachable from the LiteLLM container.
+It returns a nonzero exit code if any check fails. For an inference check,
+run `make smoke`.
+
+## Switch between NemoChonk and Ornith
+
+```bash
+make backend-ornith     # Ornith Q5, two 256K slots, image input
+make backend-nemochonk  # NemoChonk Ultra, one 512K slot, text only
+make profile-status
+```
+
+`make profile-ornith-q5` also switches back to Ornith when the saved GGUF
+profile is Q5. The commands validate and install the appropriate user Quadlets,
+stop the old GPU service, wait for the new service, restart LiteLLM and run an
+inference smoke test. They restore the prior deployment on failure. Inference
+pauses during the switch; the CPU fallback is not used.
+
+The selection persists across reboot and `make install`. Brain's OpenCode
+settings for the five `coder*` aliases follow the backend automatically;
+restart running OpenCode sessions after switching. Other clients are not
+updated by these commands.
+
+## First install
 
 For a new install with the pinned image and local model pack in place, create
 the shared upstream credential once in the host user's Podman secret store:
@@ -57,13 +84,3 @@ openssl rand -hex 32 | tr -d '\n' | podman secret create ai-station-strata-key -
 Do not include a trailing newline in the credential. Run
 `scripts/install-quadlets`, `systemctl --user daemon-reload` and
 `scripts/start-stack restart` on the host. `scripts/smoke-test` exercises inference.
-
-To roll back to Ornith, stop `strata-nemo` first. Remove its
-`[Install]` section and restore `WantedBy=default.target` under `[Install]`
-in `quadlets/llama-coder.container`. In `quadlets/litellm.container`, restore
-`llama-coder.container` in `After=`, mount `config/litellm-config.yaml` in place
-of `config/litellm-strata.yaml` and remove `Secret=ai-station-strata-key,...`.
-Reinstall and reload the Quadlets, run `scripts/start-stack restart`, then
-run `scripts/smoke-test`. The retained CPU fallback need not be started.
-Restore the historical 262144 context limit and client capabilities described
-in [OpenCode setup](../opencode.md), then restart OpenCode.
