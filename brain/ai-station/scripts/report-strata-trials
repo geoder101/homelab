@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Consolidate the recorded large-model Strata pilots; do not start an engine."""
+
+import argparse
+import json
+from pathlib import Path
+import re
+import subprocess
+import time
+
+
+MODELS = {
+    'nemochonk': 'NemoChonk Nano 95B Ultra',
+    'flash-next': 'Qwen3.8 Flash-Next 125B IQ2_XS',
+    'ling': 'Ling 3.2 Air SQ-96',
+    'hy4': 'Hy4-Flash SQ-64',
+}
+DOC_CASES = ('cold', 'warm', 'side', 'resume_after_side')
+
+
+def load_json(path):
+    try:
+        value = json.loads(path.read_text())
+        return value if isinstance(value, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def load_text(path):
+    try:
+        return path.read_text(errors='replace')
+    except OSError:
+        return ''
+
+
+def seconds(value):
+    return f'{value:.2f} s' if isinstance(value, (int, float)) else '—'
+
+
+def recovery_ok(record):
+    return str(record.get('system_fingerprint', '')).startswith('b12182-') and any(
+        str(choice.get('message', {}).get('content', '')).strip() == 'brain inference ready'
+        for choice in record.get('choices', [])
+    )
+
+
+def candidate(directory, model_id, state):
+    prefix = f'strata-large-{model_id}-'
+
+    def artifact(suffix):
+        return directory / (prefix + suffix)
+
+    probe = load_json(artifact('probe.json'))
+    app = load_json(artifact('app.json'))
+    docs = load_json(artifact('docs.json'))
+    cases = {key: docs.get(key, {}) for key in DOC_CASES}
+    grade = re.findall(r'(?m)^([0-9]+/[0-9]+)$', load_text(artifact('grade.txt')))
+    api = '—' if not probe else ('Pass' if all(probe.get(key) is True for key in
+        ('exact_text', 'tool_arguments_ok', 'tool_followup_ok')) else 'Fail')
+    checked = sum('pass_exact' in case for case in cases.values())
+    passed = sum(case.get('pass_exact') is True for case in cases.values())
+    doc_score = f'{passed}/4' + (f' ({checked} scored)' if checked != 4 else '') if docs else '—'
+    vram = re.search(r'(\d+)\s+MiB', load_text(artifact('vram.csv')))
+    start_errors = re.findall(r'(?m)^\s*(?:strata: (?:The model could not|Error)|\[X\]).*$',
+                              load_text(artifact('container.log')))
+    limitations = [
+        f'{key}: {case["error"]}' for key, case in cases.items() if isinstance(case.get('error'), str)
+    ]
+    if start_errors and not probe:
+        limitations.extend(line.strip() for line in start_errors[-2:])
+    if state.startswith('finished') and not grade:
+        limitations.append('No patch acceptance score was recorded.')
+    restore = recovery_ok(load_json(artifact('restored.json')))
+    return [MODELS[model_id], state.replace('_', ' '), api, grade[-1] if grade else '—',
+            seconds(app.get('elapsed_s')), doc_score, seconds(cases['cold'].get('visible_ttft_s')),
+            seconds(cases['warm'].get('visible_ttft_s')),
+            seconds(cases['resume_after_side'].get('visible_ttft_s')),
+            str(cases['resume_after_side'].get('usage', {}).get('prompt_tokens_details', {}).get('cached_tokens', '—')),
+            f'{int(vram[1]):,} MiB' if vram else '—', 'Verified' if restore else '—'], limitations
+
+
+def render(directory):
+    statuses = {}
+    for line in load_text(directory / 'status.tsv').splitlines():
+        fields = line.split('\t')
+        if len(fields) == 3:
+            statuses[fields[1]] = fields[2]
+    rows = [candidate(directory, model_id, statuses.get(model_id, 'queued')) for model_id in MODELS]
+    finished = ('finished_code_', 'stage_failed', 'restoration_unverified')
+    all_attempted = all(statuses.get(model_id, '').startswith(finished) for model_id in MODELS)
+    if statuses.get('queue') == 'complete' and all_attempted:
+        status = 'Queue ended. See individual outcomes; the end of the queue does not imply a passing benchmark.'
+    elif 'restoration_unverified' in statuses.values():
+        status = 'Queue halted on unverified production recovery. Later rows were not attempted.'
+    else:
+        status = 'Incomplete. Some trials have not reached a terminal state.'
+    lines = [
+        '# Strata larger-model benchmark report', '', f'**Status:** {status}', '',
+        'Brain: RTX 5090 (32 GiB), Ryzen 9 9950X, 62 GiB usable RAM. Each larger model',
+        'was scheduled in isolation in the pinned Strata 0.2.38 CUDA image, at one',
+        '32K text slot with learned drafting off. Native suffix lookup may still',
+        'be active. The OpenCode test is one real bug fix with seven acceptance cases;',
+        'document replay is three factual lookups plus an exact-title side request.', '',
+        '| Configuration | Queue outcome | API smoke | Patch checks | Patch time | Docs | Visible TTFT cold | Warm | After title | Cached tokens after title | Ready VRAM | Ornith recovery |',
+        '| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |',
+    ]
+    lines.extend('| ' + ' | '.join(row) + ' |' for row, _ in rows)
+    lines += ['', '## Reference runs (different serving settings)', '',
+              '- **Ornith Q5 / llama.cpp, 2×256K:** 7/7 checks in 12.97, 15.22 and 19.42 s on successful attempts; one earlier upstream timeout. Document replay: 4.37 s cold, 0.58 s warm, 0.65 s after the title; 3/4 exact.',
+              '- **Qwen4 Balanced v3 / Strata, 1×128K, MTP depth 3:** 7/7 checks in 10.13 s; 2.44 s cold, 0.13 s warm, 0.18 s after the title; 3/4 exact. In a separate two-slot run with learned drafting off, Qwen4 handled two near-251K requests.',
+              '', '## Interpretation', '',
+              'Use a large model as an interactive replacement only if it improves held-out',
+              'task success or time to a passing result and meets client capability requirements.',
+              'This pilot screens compatibility, exactness and cache behavior. A single patch and',
+              'one replay do not establish quality superiority or percentile latency.',
+              'Tokenizers, model templates, profile capacity and gateway paths differ.',
+              'Ready VRAM is whole-card usage at startup, not peak memory or host RAM.', '']
+    for row, limits in rows:
+        for note in limits:
+            lines.append(f'- **{row[0]}:** {" ".join(note.split())[:350]}')
+    lines += ['', f'Raw artifacts: `{directory}`.', '']
+    return '\n'.join(lines)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('directory', type=Path)
+    parser.add_argument('--output', type=Path)
+    parser.add_argument('--wait-unit', help='Wait until this user systemd unit is no longer active')
+    args = parser.parse_args()
+    if args.wait_unit:
+        while subprocess.run(['systemctl', '--user', 'is-active', '--quiet', args.wait_unit]).returncode == 0:
+            time.sleep(20)
+    report = render(args.directory)
+    if args.output:
+        temporary = args.output.with_name(args.output.name + '.tmp')
+        temporary.write_text(report)
+        temporary.replace(args.output)
+    else:
+        print(report, end='')
+
+
+if __name__ == '__main__':
+    main()
