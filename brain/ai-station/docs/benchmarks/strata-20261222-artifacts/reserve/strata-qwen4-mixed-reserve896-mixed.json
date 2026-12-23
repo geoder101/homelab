@@ -1,0 +1,206 @@
+[
+  {
+    "round": 1,
+    "overlapped": true,
+    "lead": {
+      "start_mono": 18500.137322393,
+      "end_mono": 18526.832211283,
+      "first_mono": 18520.850457077,
+      "visible_ttft_s": 20.71313468399967,
+      "visible_chunks": 296,
+      "max_visible_gap_s": 0.8346976549983083,
+      "median_visible_gap_s": 0.006711573998472886,
+      "text": "**Study guide: the `ai-station` local inference deployment on host `brain`**\n\n1. The host `brain` runs a rootless Podman deployment under the user `geoder101`, with systemd user units generated from Quadlets rather than a long-running container daemon.\n\n2. Quadlets are chosen because they match Fedora Atomic's design, avoid an extra daemon, and keep the desired deployment state reviewable in Git.\n\n3. The `ai-station` Podman bridge network hosts the inference backends, and neither backend publishes a host port to the LAN.\n\n4. LiteLLM publishes TCP 4000 and Open WebUI publishes TCP 3000; LiteLLM's default upstream is `http://llama-coder:8000/v1`.\n\n5. Rootless Podman uses pasta to connect the bridge to the host, so LiteLLM binds `0.0.0.0` inside the container and publishes `0.0.0.0:4000:4000`.\n\n6. Every Quadlet sets `[Quadlet] DefaultDependencies=false`, which removes the implicit wait on `podman-user-wait-network-online.service` that times out when `network-online.target` is inactive.\n\n7. Images are pre-pulled with `Pull=never` and model artifacts are local, which is why the default-dependency removal is safe for this deployment.\n\n8. The",
+      "usage": {
+        "completion_tokens": 640,
+        "prompt_tokens": 242748,
+        "total_tokens": 243388,
+        "completion_tokens_details": {
+          "reasoning_tokens": 336
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "finish": "length",
+      "error": null
+    },
+    "overlap": {
+      "start_mono": 18520.85306939,
+      "end_mono": 18548.831658035,
+      "first_mono": 18548.797901887,
+      "visible_ttft_s": 27.94483249699988,
+      "visible_chunks": 6,
+      "max_visible_gap_s": 0.015988290997484,
+      "median_visible_gap_s": 0.0009465969997108914,
+      "text": "BIRCH-51",
+      "usage": {
+        "completion_tokens": 46,
+        "prompt_tokens": 242722,
+        "total_tokens": 242768,
+        "completion_tokens_details": {
+          "reasoning_tokens": 39
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "finish": "stop",
+      "error": null
+    },
+    "follow_a": {
+      "start_mono": 18548.83400898,
+      "end_mono": 18550.870384159,
+      "first_mono": 18550.843093475,
+      "visible_ttft_s": 2.009084494999115,
+      "visible_chunks": 4,
+      "max_visible_gap_s": 0.008623289999377448,
+      "median_visible_gap_s": 0.00019945900203310885,
+      "text": "ASTER-15",
+      "usage": {
+        "completion_tokens": 46,
+        "prompt_tokens": 243413,
+        "total_tokens": 243459,
+        "completion_tokens_details": {
+          "reasoning_tokens": 41
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 243387
+        }
+      },
+      "finish": "stop",
+      "error": null
+    },
+    "follow_b": {
+      "start_mono": 18548.836336784,
+      "end_mono": 18550.297882638,
+      "first_mono": 18550.230719511,
+      "visible_ttft_s": 1.3943827270013571,
+      "visible_chunks": 6,
+      "max_visible_gap_s": 0.009553456999128684,
+      "median_visible_gap_s": 0.009435977000975981,
+      "text": "BIRCH-51",
+      "usage": {
+        "completion_tokens": 33,
+        "prompt_tokens": 242792,
+        "total_tokens": 242825,
+        "completion_tokens_details": {
+          "reasoning_tokens": 26
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 242767
+        }
+      },
+      "finish": "stop",
+      "error": null
+    },
+    "checks": {
+      "lead_label": false,
+      "other_label": true,
+      "follow_a": true,
+      "follow_b": true
+    }
+  },
+  {
+    "round": 2,
+    "overlapped": true,
+    "lead": {
+      "start_mono": 18550.873469141,
+      "end_mono": 18591.140036522,
+      "first_mono": 18583.59845077,
+      "visible_ttft_s": 32.724981629002286,
+      "visible_chunks": 296,
+      "max_visible_gap_s": 1.153759930999513,
+      "median_visible_gap_s": 0.00785163000182365,
+      "text": "ASTER-16\n\n1. The `brain` host runs a rootless Podman deployment under user `geoder101`, with systemd user units generated from Quadlets rather than a long-running container daemon.\n\n2. Quadlets are chosen because they match Fedora Atomic's design, avoid a daemon, and make the desired deployment state reviewable directly in Git.\n\n3. The `ai-station` Podman bridge network isolates inference backends; neither backend publishes a host port, so only LiteLLM and Open WebUI are reachable externally.\n\n4. LiteLLM publishes TCP 4000 and Open WebUI publishes TCP 3000, while LiteLLM's default upstream is `http://llama-coder:8000/v1` on the private network.\n\n5. Rootless Podman uses pasta to connect the bridge to the host, and LiteLLM binds `0.0.0.0` inside the container while publishing `0.0.0.0:4000:4000`.\n\n6. All Quadlets set `[Quadlet] DefaultDependencies=false` because images are pre-pulled with `Pull=never` and model artifacts are already local.\n\n7. Removing default dependencies eliminates the implicit wait for `podman-user-wait-network-online.service`, which times out when the host's `network-online.target` is inactive.\n\n8. The deployment intentionally uses HTTP because the LAN is",
+      "usage": {
+        "completion_tokens": 640,
+        "prompt_tokens": 242748,
+        "total_tokens": 243388,
+        "completion_tokens_details": {
+          "reasoning_tokens": 336
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "finish": "length",
+      "error": null
+    },
+    "overlap": {
+      "start_mono": 18583.600351615,
+      "end_mono": 18618.093676663,
+      "first_mono": 18618.051843475,
+      "visible_ttft_s": 34.451491859999805,
+      "visible_chunks": 6,
+      "max_visible_gap_s": 0.01156012299907161,
+      "median_visible_gap_s": 0.0002308590010215994,
+      "text": "BIRCH-52",
+      "usage": {
+        "completion_tokens": 46,
+        "prompt_tokens": 242722,
+        "total_tokens": 242768,
+        "completion_tokens_details": {
+          "reasoning_tokens": 39
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "finish": "stop",
+      "error": null
+    },
+    "follow_a": {
+      "start_mono": 18618.095662979,
+      "end_mono": 18619.466670022,
+      "first_mono": 18619.444473716,
+      "visible_ttft_s": 1.3488107369994395,
+      "visible_chunks": 4,
+      "max_visible_gap_s": 0.015478082001209259,
+      "median_visible_gap_s": 0.00020072899860679172,
+      "text": "ASTER-16",
+      "usage": {
+        "completion_tokens": 36,
+        "prompt_tokens": 243413,
+        "total_tokens": 243449,
+        "completion_tokens_details": {
+          "reasoning_tokens": 31
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 243387
+        }
+      },
+      "finish": "stop",
+      "error": null
+    },
+    "follow_b": {
+      "start_mono": 18618.097642104,
+      "end_mono": 18619.087545342,
+      "first_mono": 18619.019126028,
+      "visible_ttft_s": 0.9214839240012225,
+      "visible_chunks": 6,
+      "max_visible_gap_s": 0.010336095001548529,
+      "median_visible_gap_s": 0.00996369600034086,
+      "text": "BIRCH-52",
+      "usage": {
+        "completion_tokens": 33,
+        "prompt_tokens": 242792,
+        "total_tokens": 242825,
+        "completion_tokens_details": {
+          "reasoning_tokens": 26
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 242767
+        }
+      },
+      "finish": "stop",
+      "error": null
+    },
+    "checks": {
+      "lead_label": true,
+      "other_label": true,
+      "follow_a": true,
+      "follow_b": true
+    }
+  }
+]

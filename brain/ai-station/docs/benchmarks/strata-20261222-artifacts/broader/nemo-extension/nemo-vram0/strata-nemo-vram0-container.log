@@ -1,0 +1,45 @@
+Starting Strata: qwen4-35b-a3b/Balanced from /models/Qwen4-35B-A3B-Balanced.strata (preset 'docker').
+[!] 512K is more than the model was trained on (256K). Setup adds rope scaling for it (experimental); answers may get less reliable.
+    Checking the engine for Qwen Qwen4-35B-A3B…
+    Engine for Qwen Qwen4-35B-A3B 0.1.89 (cuda) is installed.
+    The model already installed here is somewhere else than the folder you gave, so Strata uses the folder you gave and points this launch at it.
+    Preparing Qwen Qwen4-35B-A3B Balanced from your model files…
+    Getting your model ready
+    Checking your computer
+    Getting the helper packages ready
+    Checking the engine for this PC
+    Getting the model files
+    The model files are on this computer; checking them
+    Checking that the model files are complete (a few minutes for a big model; nothing is downloaded)
+    Checking that the model files are complete (a few minutes for a big model; nothing is downloaded): 0.0 of 24.9 GB
+    Checking that the model files are complete (a few minutes for a big model; nothing is downloaded): 2.9 of 24.9 GB
+    Checking that the model files are complete (a few minutes for a big model; nothing is downloaded): 5.9 of 24.9 GB
+    Checking that the model files are complete (a few minutes for a big model; nothing is downloaded): 8.9 of 24.9 GB
+    Checking that the model files are complete (a few minutes for a big model; nothing is downloaded): 12.0 of 24.9 GB
+    Checking that the model files are complete (a few minutes for a big model; nothing is downloaded): 15.0 of 24.9 GB
+    Checking that the model files are complete (a few minutes for a big model; nothing is downloaded): 18.1 of 24.9 GB
+    Checking that the model files are complete (a few minutes for a big model; nothing is downloaded): 21.1 of 24.9 GB
+    Checking that the model files are complete (a few minutes for a big model; nothing is downloaded): 24.1 of 24.9 GB
+    Checking that the model files are complete (a few minutes for a big model; nothing is downloaded): 24.9 of 24.9 GB
+    Checking that the model files are complete (a few minutes for a big model; nothing is downloaded): 11.5 of 11.5 GB
+    The model files are on this computer; checking them
+    Saving the model's settings
+    Qwen Qwen4-35B-A3B Balanced is ready.
+    Writing this launch's settings…
+    Settings are saved.
+    Starting the engine and loading the model. The first start can take a few minutes.
+    Loading the model… 15 s
+    Loading the model… 30 s
+    The model is loaded and answering.
+    Ready: http://127.0.0.1:8080, http://192.168.1.11:8080
+    Strata is serving.
+
+Strata is serving.
+  This computer  http://127.0.0.1:8080/v1
+  Network        http://192.168.1.11:8080/v1
+  Anthropic apps http://127.0.0.1:8080   (Claude Code: ANTHROPIC_BASE_URL, no /v1 at the end)
+  API key        bebcebca55••••••••   (show it: strata launch --show-key --preset "docker")
+  Engine log     /data/state/strata/launch/docker.engine.log   (follow it: strata logs --follow)
+  Watch it:    STRATA_API_KEY=$(strata launch --show-key) strata monitor --url http://127.0.0.1:8080 --credential-env STRATA_API_KEY
+  Connect an app:  strata connect opencode      Stop:  strata launch --stop --preset "docker"
+Serving on port 8080. Watch it: docker exec -it <container> strata monitor    Stop: docker stop <container>

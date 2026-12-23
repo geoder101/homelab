@@ -26,8 +26,8 @@ a broad code benchmark or a test of unrestricted agent workflows.
 The paired coding configurations are one 128K slot with vision off: Qwen4
 Balanced v3 with its learned MTP sidecar (depth 3), and Qwen3.8 Flash-Next
 IQ2_XS without learned drafting. Both use the same pinned Strata container
-release but family-specific engine paths and defaults. Files and hashes are
-saved in `~/.local/share/ai-station/strata-broader-results/20261222/`.
+release but family-specific engine paths and defaults. Raw files and fixture
+hashes are saved in the [broader-results archive](strata-20261222-artifacts/broader/).
 
 ## OpenCode results
 
@@ -98,7 +98,8 @@ Whole-card VRAM at readiness was 31,243 MiB; Strata reported only 377 MiB free
 during the near-limit run. Capacity passed, but a sustained mixed-load test
 with an explicit VRAM reserve is warranted before promoting this profile.
 Both handoffs restored GPU-backed Ornith and passed the gateway smoke.
-Artifacts use the `strata-qwen4-gateway-*` prefixes in the same results folder.
+Artifacts use the `strata-qwen4-gateway-*` prefixes in the
+[broader-results archive](strata-20261222-artifacts/broader/).
 
 ## Mixed-load VRAM reserve test
 
@@ -126,4 +127,4 @@ The main observed gain was 512 MiB more minimum sampled headroom at a small
 cold-prefill cost. 896 MiB is a sensible candidate setting, not a hard floor
 or a stability guarantee. Both swaps restored GPU-backed Ornith; the gateway
 needed a restart during final recovery, after which the smoke passed.
-Artifacts: `~/.local/share/ai-station/strata-reserve-results/20261222/`.
+Artifacts: [reserve-results archive](strata-20261222-artifacts/reserve/).

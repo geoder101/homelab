@@ -1,0 +1,34 @@
+[strata] 2026-12-22 22:34:09 engine started: /opt/strata/components/shapes/nemochonk/engine/0.1.88-linux-x86_64-cuda-cuda13/strata-nemochonk --serve --model /models/NemoChonk-Nano-95B-A7B-Ultra.strata --ctx 524288 --vram-reserve-mib 0 --vision /data/Strata-data/models/nemochonk/NemoChonk-Nano-95B-A7B-Vision.strata --vision-mode cpu --ram-gib 42.17
+[ncx] vision encoder on CPU: VRAM 0.00 GiB, RAM 1.75 GiB (0.4s)
+[ncx] elastic KV ON (granule 2.0 MiB, ctx=524288, kv=bf16)
+[ncx] routing prior: Section 2 strp_prior_f32
+[ncx] Section 1 (4.95 GiB) read sequentially in 0.7s
+[ncx] BW experts (sm_120a block-scaled MXFP4 MMA): on
+[ncx] ARCH NVIDIA GeForce RTX 5090: sm_120, 170 SMs, L2 96 MiB, VRAM 31.4 GiB (discrete) -> class BW-big, table: RTX PRO 6000 / RTX 5090 Blackwell: dp4a experts + Full/Adaptive MTP (all-512 on >=22 GiB, 32K 2b proxy, dual-stream CUDA graph, depth 1-6) | w1 rows/warp 4, w2 passes 4, graphs on (T<=8), scratch 1/8 [16..128] slots, reserve 0.000 GiB, drafting default off, tmax 1024, experts int8 dp4a, int8 activations
+[ncx] context 512K: auto-selected Q8_0 KV cache to preserve expert pool headroom
+[ncx] context 512K: clamping prefill chunk Tmax 1024 -> 512 to preserve expert pool headroom
+[ncx] context 512K: auto-selected Q4_0 KV cache to preserve expert pool headroom
+[ncx] context 512K: clamping prefill chunk Tmax 512 -> 256 to preserve expert pool headroom
+[ncx] PLAN: context 0.78 + trunk 4.33 + state 0.04 (kv_max 2.12 elastic) + scratch 0.27 + experts 0.00 (pool 0) = 5.42 GiB of budget 2.77 GiB
+cudaMalloc 12.00 MiB failed: out of memory
+[strata] 2026-12-22 22:36:42 engine started: /opt/strata/components/shapes/nemochonk/engine/0.1.88-linux-x86_64-cuda-cuda13/strata-nemochonk --serve --model /models/NemoChonk-Nano-95B-A7B-Ultra.strata --ctx 524288 --vram-reserve-mib 0 --vision /data/Strata-data/models/nemochonk/NemoChonk-Nano-95B-A7B-Vision.strata --vision-mode cpu --ram-gib 42.17
+[ncx] vision encoder on CPU: VRAM 0.00 GiB, RAM 1.75 GiB (0.5s)
+[ncx] elastic KV ON (granule 2.0 MiB, ctx=524288, kv=bf16)
+[ncx] routing prior: Section 2 strp_prior_f32
+[ncx] Section 1 (4.95 GiB) read sequentially in 1.0s
+[ncx] BW experts (sm_120a block-scaled MXFP4 MMA): on
+[ncx] ARCH NVIDIA GeForce RTX 5090: sm_120, 170 SMs, L2 96 MiB, VRAM 31.4 GiB (discrete) -> class BW-big, table: RTX PRO 6000 / RTX 5090 Blackwell: dp4a experts + Full/Adaptive MTP (all-512 on >=22 GiB, 32K 2b proxy, dual-stream CUDA graph, depth 1-6) | w1 rows/warp 4, w2 passes 4, graphs on (T<=8), scratch 1/8 [16..128] slots, reserve 0.000 GiB, drafting default off, tmax 1024, experts int8 dp4a, int8 activations
+[ncx] PLAN: context 0.78 + trunk 4.33 + state 0.04 (kv_max 5.00 elastic) + scratch 0.74 + experts 25.53 (pool 8202) = 31.41 GiB of budget 31.41 GiB
+[ncx] trunk uploaded: 4.33 GiB in 2.0s
+[ncx] expert pool cudaMalloc retry at 25.01 GiB
+[ncx] host link 53.7 GB/s (pinned H2D): CPU experts to be timed against the copy path (off at >= 18 GB/s)
+[ncx] CPU experts: 16 threads (avx512), misses of decode steps are computed in place from RAM; promotion after 3 misses
+[ncx] CPU expert timing: 1 job 297 us, 3 jobs 152 us vs 3 slab copies 103 us (5.3 MiB at 53.7 GB/s): split cpu_max_pinned=0 cpu_max_pageable=4
+[ncx] split miss policy: cpu_max_pinned=0 cpu_max_pageable=4 async_promo=on promo_budget=2 admit_margin=1.00
+[ncx] experts: POOL 7967 exact-size hot slots + 128 scratch x 3.19 MiB (25.02 GiB VRAM, elastic VMM), pinned RAM 42.17 GiB, pageable RAM 0.04 GiB, seeded 7967 hot experts in 36.8s
+[ncx] READY: trunk 4.33 GiB + experts 25.02 GiB (pool) + state 0.03 GiB; GPU used 31.24 GiB of 31.41 GiB (plan 31.41 GiB, delta -180 MiB); load 38.8s
+[ncx] serve: speculative decode on (experts in VRAM 56%)
+[kv] pos 16: mapped 0.047 GiB of 5.00 GiB reserved; device used 31.28 GiB
+[kv] reset: unmapped 0.047 GiB (mapped now 0.000 GiB); device used 31.24 GiB
+[kv] pos 20: mapped 0.047 GiB of 5.00 GiB reserved; device used 31.29 GiB
+[strata] 2026-12-22 22:37:37 native ERR image_failed

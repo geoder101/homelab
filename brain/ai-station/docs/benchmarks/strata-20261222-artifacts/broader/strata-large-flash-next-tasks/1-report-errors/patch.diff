@@ -1,0 +1,27 @@
+diff --git a/scripts/report-strata-trials b/scripts/report-strata-trials
+index 8031dbb..ab08899 100644
+--- a/scripts/report-strata-trials
++++ b/scripts/report-strata-trials
+@@ -37,6 +37,13 @@ def seconds(value):
+     return f'{value:.2f} s' if isinstance(value, (int, float)) else '—'
+ 
+ 
++def literal_markdown(text):
++    collapsed = ' '.join(text.split())[:350].replace('\\', '\\\\')
++    for char in ('*', '_', '[', ']', '<', '>'):
++        collapsed = collapsed.replace(char, '\\' + char)
++    return collapsed
++
++
+ def recovery_ok(record):
+     return str(record.get('system_fingerprint', '')).startswith('b12182-') and any(
+         str(choice.get('message', {}).get('content', '')).strip() == 'brain inference ready'
+@@ -117,7 +124,7 @@ def render(directory):
+               'Ready VRAM is whole-card usage at startup, not peak memory or host RAM.', '']
+     for row, limits in rows:
+         for note in limits:
+-            lines.append(f'- **{row[0]}:** {" ".join(note.split())[:350]}')
++            lines.append(f'- **{row[0]}:** {literal_markdown(note)}')
+     lines += ['', f'Raw artifacts: `{directory}`.', '']
+     return '\n'.join(lines)
+ 

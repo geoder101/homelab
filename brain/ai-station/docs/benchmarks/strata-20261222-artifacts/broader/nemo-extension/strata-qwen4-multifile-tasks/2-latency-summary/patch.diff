@@ -1,0 +1,65 @@
+diff --git a/scripts/concurrency_latency.py b/scripts/concurrency_latency.py
+index 304f2df..7bbf5a9 100644
+--- a/scripts/concurrency_latency.py
++++ b/scripts/concurrency_latency.py
+@@ -1 +1,29 @@
+ """Helpers for concurrency latency summaries."""
++import math
++
++
++def _accepted(value):
++    if isinstance(value, bool) or not isinstance(value, (int, float)):
++        return False
++    return math.isfinite(value) and value >= 0
++
++
++def summarize_ttft(tests):
++    values = []
++    for test in tests:
++        requests = test.get('requests')
++        if isinstance(requests, list) and requests:
++            candidates = [r.get('ttft_seconds') for r in requests]
++        else:
++            candidates = [test.get('ttft_seconds')]
++        values.extend(v for v in candidates if _accepted(v))
++    if not values:
++        return {'count': 0, 'median_seconds': None, 'p95_seconds': None}
++    values.sort()
++    n = len(values)
++    if n % 2:
++        median = values[n // 2]
++    else:
++        median = (values[n // 2 - 1] + values[n // 2]) / 2
++    p95 = values[math.ceil(0.95 * n) - 1]
++    return {'count': n, 'median_seconds': median, 'p95_seconds': p95}
+\ No newline at end of file
+diff --git a/scripts/summarize-concurrency b/scripts/summarize-concurrency
+index e922a57..13745a3 100644
+--- a/scripts/summarize-concurrency
++++ b/scripts/summarize-concurrency
+@@ -4,9 +4,12 @@ import argparse
+ import json
+ import pathlib
+ 
++from concurrency_latency import summarize_ttft
++
+ parser = argparse.ArgumentParser(description=__doc__)
+ parser.add_argument('directory', type=pathlib.Path)
+ parser.add_argument('--profiles', default='')
++parser.add_argument('--latency-summary', action='store_true')
+ args = parser.parse_args()
+ for path in sorted(args.directory.glob('*.json')):
+     data = json.loads(path.read_text())
+@@ -32,7 +35,10 @@ for path in sorted(args.directory.glob('*.json')):
+             result['resume_seconds'] = t['resumed']['elapsed_seconds']
+             result['resume_usage'] = t['resumed']['usage']
+         tests.append(result)
+-    print(json.dumps({'profile': data['profile'], 'mode': data['mode'], 'ready': data.get('ready'),
++    summary = {'profile': data['profile'], 'mode': data['mode'], 'ready': data.get('ready'),
+         'peak_gpu_mib': max(used, default=0), 'min_free_gpu_mib': min(free, default=0),
+         'min_available_ram_mib': min((s['MemAvailable']/1024 for s in data['samples']), default=0),
+-        'tests': tests, 'error': data.get('error')}))
++        'tests': tests, 'error': data.get('error')}
++    if args.latency_summary:
++        summary['latency_summary'] = summarize_ttft(tests)
++    print(json.dumps(summary))

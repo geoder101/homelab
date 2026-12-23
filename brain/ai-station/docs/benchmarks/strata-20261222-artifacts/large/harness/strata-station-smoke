@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=/var/home/geoder101/dev/projects/geoder101/ai-station
+state="$HOME/.local/share/ai-station"
+image=ghcr.io/niko1221/strata@sha256:8c1b3e72540e32d46bbf66100e08c8e09a7b2082c0dcddf094f764b7bcc51e42
+name=ai-station-strata-trial
+base=http://127.0.0.1:18089
+tag=${1:-ornith}
+output="${STRATA_TRIAL_OUTPUT_DIR:-/tmp/opencode}/strata-$tag"
+harness="${STRATA_TRIAL_HARNESS:-/tmp/opencode}"
+umask 077
+if [[ "$tag" == qwen4* ]]; then
+  staged="$state/strata-qwen4-trial"
+  deadline=$((SECONDS + 2100))
+  until [[ -f "$staged/Qwen4-35B-A3B-Balanced.strata" && -f "$staged/Qwen4-35B-A3B-PLE-Q4.gguf" ]]; do
+    systemctl --user is-active --quiet strata-station-stage-qwen4 || exit 3
+    (( SECONDS < deadline )) || exit 3
+    sleep 10
+  done
+fi
+exec 9>>"$state/tune-concurrency.lock"
+flock -n 9
+systemctl --user is-active --quiet llama-coder
+if systemctl --user is-active --quiet vllm-coder || podman container exists "$name"; then exit 1; fi
+fallback=0
+if systemctl --user is-active --quiet llama-fallback; then fallback=1; fi
+cleanup() {
+  local rc=$?
+  trap '' INT TERM
+  if podman container exists "$name"; then
+    podman logs "$name" > "$output-container.log" 2>&1 || true
+    podman rm --force -t 25 "$name" >/dev/null
+  fi
+  if ! systemctl --user start llama-coder; then exit 81; fi
+  for ((i=0;i<60;i++)); do
+    if podman exec ai-station-llama-coder curl -fsS http://127.0.0.1:8000/health >/dev/null 2>&1; then
+      if (( fallback == 0 )); then
+        bash "$root/scripts/swap-coder-standby" off
+      fi
+      gateway_gpu() {
+        timeout 25 bash "$root/scripts/smoke-test" > "$output-restored.json" &&
+          python3 -c 'import json,sys;r=json.load(open(sys.argv[1])); assert (r.get("system_fingerprint") or "").startswith("b12182-"); assert r["choices"][0]["message"]["content"].strip()=="brain inference ready"' "$output-restored.json"
+      }
+      if ! gateway_gpu; then
+        systemctl --user restart litellm
+        for ((j=0;j<30;j++)); do
+          if curl -fsS --max-time 2 http://127.0.0.1:4000/health/liveliness >/dev/null 2>&1; then break; fi
+          sleep 2
+        done
+        if ! gateway_gpu; then
+          bash "$root/scripts/swap-coder-standby" on
+          exit 83
+        fi
+      fi
+      exit "$rc"
+    fi
+    sleep 2
+  done
+  exit 82
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+bash "$root/scripts/swap-coder-standby" on
+systemctl --user stop llama-coder
+API_KEY=$(openssl rand -hex 24)
+export API_KEY
+if [[ "$tag" == ornith* ]]; then
+  model=( -e FAMILY=ornith -e MODEL=Q5_K_M -e MODEL_PATH=/models/Ornith-1.5-35B-Q5_K_M.gguf -e CONTEXT=256k -e PARALLEL=2 -e KV=q4_0 -e VISION=on -v "$state/models/ornith-1.5-35b-gguf-q5:/models:ro" )
+elif [[ "$tag" == inkling ]]; then
+  model=( -e FAMILY=inkling-2-mini -e MODEL=UD-Q4_K_XL -e MODEL_PATH=/models/Inkling-2-Mini-UD-Q4_K_XL.gguf -e CONTEXT=128k -e PARALLEL=1 -e KV=q4_0 -e VISION=off -v "$state/models/inkling-2-mini-q4-xl:/models:ro" )
+elif [[ "$tag" == large-* ]]; then
+  model=( -e "FAMILY=${LARGE_FAMILY:?}" -e "MODEL=${LARGE_MODEL:?}" -e "MODEL_PATH=${LARGE_PATH:?}" -e CONTEXT=32k -e PARALLEL=1 -e VISION=off -v "${LARGE_DIR:?}:/models:ro" )
+else
+  model=( -e FAMILY=qwen4-35b-a3b -e MODEL=Balanced -e MODEL_PATH=/models/Qwen4-35B-A3B-Balanced.strata -e CONTEXT=128k -e PARALLEL=1 -e KV=int8 -e VISION=off -e LOOP=off -v "$state/strata-qwen4-trial:/models:ro" )
+fi
+if [[ "$tag" == qwen4-dual ]]; then
+  model+=( -e CONTEXT=256k -e PARALLEL=2 )
+fi
+drafting=off
+if [[ "$tag" == qwen4-mtp ]]; then
+  drafting=mtp
+fi
+volume_tag=$tag
+if [[ "$tag" == qwen4* ]]; then volume_tag=qwen4; fi
+podman run -d --name "$name" --pull=never --device nvidia.com/gpu=all --security-opt label=disable \
+  -p 127.0.0.1:18089:8080 --ulimit memlock=-1:-1 --shm-size 2g --stop-timeout 25 \
+  -e API_KEY -e DRAFTING="$drafting" -e TUNE=skip -v "strata-station-$volume_tag:/data" "${model[@]}" "$image"
+for ((i=0;i<${STRATA_START_POLLS:-145};i++)); do
+  if curl -fsS --max-time 2 -H "Authorization: Bearer $API_KEY" "$base/v1/models" > "$output-models.json" 2>/dev/null; then
+    nvidia-smi --query-gpu=memory.used --format=csv > "$output-vram.csv"
+    podman exec "$name" strata launch --status --preset docker --output json > "$output-status.json" 2>/dev/null || true
+    rc=0
+    timeout 240 python3 "$harness/strata-station-probe" "$base" "$output" || rc=$?
+    if [[ "$tag" == ornith-app || "$tag" == qwen4* || "$tag" == large-* ]]; then
+      pilot_key=$(mktemp /tmp/opencode/strata-pilot-key.XXXXXX)
+      printf '%s' "$API_KEY" > "$pilot_key"
+      model_id=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["data"][0]["id"])' "$output-models.json")
+      toolbox run --container dev python3 "$harness/strata-app-pilot.py" "$tag" strata "$base" "$model_id" "$pilot_key" > "$output-app.json" || true
+      rm -f "$pilot_key"
+      timeout 240 python3 "$harness/strata-doc-replay.py" "$base" "$model_id" "$output-docs.json" || true
+      if [[ "$tag" == qwen4-dual ]]; then
+        timeout 235 python3 /tmp/opencode/strata-capacity.py "$base" "$model_id" "$output-capacity.json" || true
+      fi
+      if [[ -s "$output-app.json" ]]; then
+        fixture=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["fixture_dir"])' "$output-app.json")
+        if [[ "$fixture" == /tmp/opencode/strata-app-"$tag"-* ]]; then
+          timeout 25 podman run --rm --pull=never --network=none --cap-drop=ALL --security-opt=no-new-privileges \
+            --pids-limit=32 --memory=256m --cpus=1 --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m \
+            -v "$harness/strata-app-eval.py:/grade.py:ro,Z" \
+            -v "$fixture/scripts/summarize-moe-benchmarks:/candidate.py:ro,Z" \
+            --entrypoint python3 docker.io/vllm/vllm-openai:v0.32.0 /grade.py /candidate.py > "$output-grade.txt" || true
+        fi
+      fi
+    fi
+    exit "$rc"
+  fi
+  [[ $(podman inspect --format '{{.State.Running}}' "$name") == true ]] || break
+  sleep 2
+done
+podman logs "$name"
+exit 2

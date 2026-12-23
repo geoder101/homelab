@@ -1,0 +1,206 @@
+[
+  {
+    "round": 1,
+    "overlapped": true,
+    "lead": {
+      "start_mono": 18206.212547889,
+      "end_mono": 18232.686511904,
+      "first_mono": 18226.975349982,
+      "visible_ttft_s": 20.762802092998754,
+      "visible_chunks": 296,
+      "max_visible_gap_s": 0.8098816849997093,
+      "median_visible_gap_s": 0.0065437840021331795,
+      "text": "ASTER-15\n\n1. `brain` hosts a rootless Podman deployment under user `geoder101`, with systemd user units generated from Quadlets instead of a long-running container daemon.\n\n2. Quadlets keep the desired deployment state reviewable in Git, matching Fedora Atomic's immutable-host model and avoiding a separate daemon process.\n\n3. The `ai-station` Podman bridge network is private: neither inference backend publishes a host port, so only LiteLLM and Open WebUI are reachable externally.\n\n4. LiteLLM publishes TCP 4000 and Open WebUI publishes TCP 3000; LiteLLM's default upstream is `http://llama-coder:8000/v1` on the private network.\n\n5. Rootless Podman uses pasta to connect the bridge to the host, and LiteLLM binds `0.0.0.0` inside the container while publishing `0.0.0.0:4000:4000`.\n\n6. All Quadlets set `[Quadlet] DefaultDependencies=false` because images are pre-pulled with `Pull=never` and model artifacts are already local.\n\n7. Removing default dependencies eliminates the implicit wait for `podman-user-wait-network-online.service`, which times out when the host's `network-online.target` is inactive.\n\n8. Explicit dependencies on the private Podman network remain in effect, and normal systemd dependencies",
+      "usage": {
+        "completion_tokens": 640,
+        "prompt_tokens": 242748,
+        "total_tokens": 243388,
+        "completion_tokens_details": {
+          "reasoning_tokens": 336
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "finish": "length",
+      "error": null
+    },
+    "overlap": {
+      "start_mono": 18226.977580826,
+      "end_mono": 18253.981537116,
+      "first_mono": 18253.948860905,
+      "visible_ttft_s": 26.97128007900028,
+      "visible_chunks": 6,
+      "max_visible_gap_s": 0.013050397999904817,
+      "median_visible_gap_s": 0.0002112200018018484,
+      "text": "BIRCH-51",
+      "usage": {
+        "completion_tokens": 41,
+        "prompt_tokens": 242722,
+        "total_tokens": 242763,
+        "completion_tokens_details": {
+          "reasoning_tokens": 34
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "finish": "stop",
+      "error": null
+    },
+    "follow_a": {
+      "start_mono": 18253.983447181,
+      "end_mono": 18255.961283503,
+      "first_mono": 18255.932889961,
+      "visible_ttft_s": 1.9494427800018457,
+      "visible_chunks": 4,
+      "max_visible_gap_s": 0.01168094199965708,
+      "median_visible_gap_s": 0.009787446000700584,
+      "text": "ASTER-15",
+      "usage": {
+        "completion_tokens": 36,
+        "prompt_tokens": 243413,
+        "total_tokens": 243449,
+        "completion_tokens_details": {
+          "reasoning_tokens": 31
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 243387
+        }
+      },
+      "finish": "stop",
+      "error": null
+    },
+    "follow_b": {
+      "start_mono": 18253.985660516,
+      "end_mono": 18255.414635829,
+      "first_mono": 18255.345881946,
+      "visible_ttft_s": 1.36022143000082,
+      "visible_chunks": 6,
+      "max_visible_gap_s": 0.010510333999263821,
+      "median_visible_gap_s": 0.010191526002017781,
+      "text": "BIRCH-51",
+      "usage": {
+        "completion_tokens": 27,
+        "prompt_tokens": 242787,
+        "total_tokens": 242814,
+        "completion_tokens_details": {
+          "reasoning_tokens": 20
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 242762
+        }
+      },
+      "finish": "stop",
+      "error": null
+    },
+    "checks": {
+      "lead_label": true,
+      "other_label": true,
+      "follow_a": true,
+      "follow_b": true
+    }
+  },
+  {
+    "round": 2,
+    "overlapped": true,
+    "lead": {
+      "start_mono": 18255.964283235,
+      "end_mono": 18295.763644389,
+      "first_mono": 18288.153909293,
+      "visible_ttft_s": 32.1896260579997,
+      "visible_chunks": 295,
+      "max_visible_gap_s": 1.3412444949972269,
+      "median_visible_gap_s": 0.0077797260000807,
+      "text": "ASTER-16\n\n1. The `brain` host runs a rootless Podman deployment under the user account `geoder101`, with systemd user units generated from Quadlets rather than a long-running container daemon.\n\n2. Quadlets are chosen because they avoid a daemon, match Fedora Atomic conventions, and make the desired deployment state reviewable directly in Git.\n\n3. The `ai-station` Podman bridge network isolates the inference backends; neither backend publishes a host port to the LAN.\n\n4. LiteLLM publishes TCP 4000 and Open WebUI publishes TCP 3000, making them the only host-facing services in the stack.\n\n5. LiteLLM's default upstream is `http://llama-coder:8000/v1`, so the gateway routes client requests to the active llama.cpp backend.\n\n6. Rootless Podman uses pasta to connect the bridge network to the host, and LiteLLM binds `0.0.0.0` inside its container.\n\n7. Every Quadlet sets `[Quadlet] DefaultDependencies=false`, removing the implicit wait for `podman-user-wait-network-online.service` that times out when `network-online.target` is inactive.\n\n8. Images are pre-pulled with `Pull=never` and model artifacts are local, which is why the default-dependency removal is safe.\n\n9. The deployment intentionally uses HTTP because the LAN is trusted and T",
+      "usage": {
+        "completion_tokens": 640,
+        "prompt_tokens": 242748,
+        "total_tokens": 243388,
+        "completion_tokens_details": {
+          "reasoning_tokens": 336
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "finish": "length",
+      "error": null
+    },
+    "overlap": {
+      "start_mono": 18288.155809988,
+      "end_mono": 18322.333870652,
+      "first_mono": 18322.296309153,
+      "visible_ttft_s": 34.14049916500153,
+      "visible_chunks": 6,
+      "max_visible_gap_s": 0.010169225002755411,
+      "median_visible_gap_s": 0.00023621899890713394,
+      "text": "BIRCH-52",
+      "usage": {
+        "completion_tokens": 41,
+        "prompt_tokens": 242722,
+        "total_tokens": 242763,
+        "completion_tokens_details": {
+          "reasoning_tokens": 34
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "finish": "stop",
+      "error": null
+    },
+    "follow_a": {
+      "start_mono": 18322.335855976,
+      "end_mono": 18323.733940714,
+      "first_mono": 18323.700484985,
+      "visible_ttft_s": 1.3646290089964168,
+      "visible_chunks": 4,
+      "max_visible_gap_s": 0.016210611000133213,
+      "median_visible_gap_s": 0.009867966000456363,
+      "text": "ASTER-16",
+      "usage": {
+        "completion_tokens": 36,
+        "prompt_tokens": 243413,
+        "total_tokens": 243449,
+        "completion_tokens_details": {
+          "reasoning_tokens": 31
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 243387
+        }
+      },
+      "finish": "stop",
+      "error": null
+    },
+    "follow_b": {
+      "start_mono": 18322.337705142,
+      "end_mono": 18323.332035299,
+      "first_mono": 18323.264191394,
+      "visible_ttft_s": 0.9264862519994495,
+      "visible_chunks": 6,
+      "max_visible_gap_s": 0.010604364000755595,
+      "median_visible_gap_s": 0.009634026002458995,
+      "text": "BIRCH-52",
+      "usage": {
+        "completion_tokens": 32,
+        "prompt_tokens": 242787,
+        "total_tokens": 242819,
+        "completion_tokens_details": {
+          "reasoning_tokens": 25
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 242762
+        }
+      },
+      "finish": "stop",
+      "error": null
+    },
+    "checks": {
+      "lead_label": true,
+      "other_label": true,
+      "follow_a": true,
+      "follow_b": true
+    }
+  }
+]

@@ -1,0 +1,67 @@
+diff --git a/scripts/concurrency_latency.py b/scripts/concurrency_latency.py
+index 304f2df..e2157ed 100644
+--- a/scripts/concurrency_latency.py
++++ b/scripts/concurrency_latency.py
+@@ -1 +1,32 @@
+ """Helpers for concurrency latency summaries."""
++import math
++
++
++def _valid_seconds(value):
++    if isinstance(value, bool) or not isinstance(value, (int, float)):
++        return False
++    if isinstance(value, int):
++        return value >= 0
++    return value >= 0 and math.isfinite(value)
++
++
++def summarize_ttft(tests):
++    values = []
++    for test in tests:
++        requests = test.get('requests')
++        if isinstance(requests, list) and requests:
++            candidates = [request.get('ttft_seconds') for request in requests]
++        else:
++            candidates = [test.get('ttft_seconds')]
++        values.extend(value for value in candidates if _valid_seconds(value))
++    if not values:
++        return {'count': 0, 'median_seconds': None, 'p95_seconds': None}
++    values.sort()
++    count = len(values)
++    midpoint = count // 2
++    if count % 2:
++        median = values[midpoint]
++    else:
++        median = (values[midpoint - 1] + values[midpoint]) / 2
++    p95 = values[math.ceil(0.95 * count) - 1]
++    return {'count': count, 'median_seconds': median, 'p95_seconds': p95}
+diff --git a/scripts/summarize-concurrency b/scripts/summarize-concurrency
+index e922a57..2da7c7c 100644
+--- a/scripts/summarize-concurrency
++++ b/scripts/summarize-concurrency
+@@ -4,9 +4,12 @@ import argparse
+ import json
+ import pathlib
+ 
++from concurrency_latency import summarize_ttft
++
+ parser = argparse.ArgumentParser(description=__doc__)
+ parser.add_argument('directory', type=pathlib.Path)
+ parser.add_argument('--profiles', default='')
++parser.add_argument('--latency-summary', action='store_true')
+ args = parser.parse_args()
+ for path in sorted(args.directory.glob('*.json')):
+     data = json.loads(path.read_text())
+@@ -32,7 +35,10 @@ for path in sorted(args.directory.glob('*.json')):
+             result['resume_seconds'] = t['resumed']['elapsed_seconds']
+             result['resume_usage'] = t['resumed']['usage']
+         tests.append(result)
+-    print(json.dumps({'profile': data['profile'], 'mode': data['mode'], 'ready': data.get('ready'),
++    output = {'profile': data['profile'], 'mode': data['mode'], 'ready': data.get('ready'),
+         'peak_gpu_mib': max(used, default=0), 'min_free_gpu_mib': min(free, default=0),
+         'min_available_ram_mib': min((s['MemAvailable']/1024 for s in data['samples']), default=0),
+-        'tests': tests, 'error': data.get('error')}))
++        'tests': tests, 'error': data.get('error')}
++    if args.latency_summary:
++        output['latency_summary'] = summarize_ttft(data['tests'])
++    print(json.dumps(output))

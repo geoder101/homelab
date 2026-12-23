@@ -1,0 +1,26 @@
+diff --git a/scripts/report-strata-trials b/scripts/report-strata-trials
+index 8031dbb..2dca2ad 100644
+--- a/scripts/report-strata-trials
++++ b/scripts/report-strata-trials
+@@ -79,6 +79,11 @@ def candidate(directory, model_id, state):
+             f'{int(vram[1]):,} MiB' if vram else '—', 'Verified' if restore else '—'], limitations
+ 
+ 
++def escape_markdown(text):
++    text = text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
++    return re.sub(r'([\\`*_\[\]!()~:@/.-])', r'\\\1', text)
++
++
+ def render(directory):
+     statuses = {}
+     for line in load_text(directory / 'status.tsv').splitlines():
+@@ -117,7 +122,8 @@ def render(directory):
+               'Ready VRAM is whole-card usage at startup, not peak memory or host RAM.', '']
+     for row, limits in rows:
+         for note in limits:
+-            lines.append(f'- **{row[0]}:** {" ".join(note.split())[:350]}')
++            note = ' '.join(note.split())[:350]
++            lines.append(f'- **{row[0]}:** {escape_markdown(note)}')
+     lines += ['', f'Raw artifacts: `{directory}`.', '']
+     return '\n'.join(lines)
+ 

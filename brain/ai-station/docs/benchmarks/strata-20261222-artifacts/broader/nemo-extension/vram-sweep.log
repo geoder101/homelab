@@ -1,0 +1,26 @@
+=== sweep: tag=nemo-vram0 vram_reserve_mib=0 2026-12-22T22:56:46+02:00 ===
+waiting for llama-fallback to serve :8001...
+llama-fallback is ready.
+ea990547956c3dda54474820d6fab616d48b4e05c0ff6174b52aa1e542a986d0
+{'model': 'qwen4-35b-a3b-balanced', 'ttft_visible_s': 0.20533212900045328, 'wall_s': 0.2176364119986829, 'text': 'strata inference ready', 'exact_text': True, 'tool_arguments_ok': True, 'tool_followup_ok': True}
+[{"tag": "ALPHA", "passed": true, "usage": {"prompt_tokens": 496309, "completion_tokens": 76, "total_tokens": 496385, "prompt_tokens_details": {"cached_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 49}, "service_tier": "standard"}, "ttft_visible_s": 77.15014135299862, "wall_s": 77.2811660399966, "output": "ALPHA-CEDAR-17,ALPHA-PELICAN-35,ALPHA-LARCH-82", "finish_reason": "stop"}]
+=== sweep exit rc=0 for nemo-vram0 2026-12-22T23:00:18+02:00 ===
+=== sweep: tag=nemo-vram4 vram_reserve_mib=4096 2026-12-22T23:00:18+02:00 ===
+waiting for llama-fallback to serve :8001...
+llama-fallback is ready.
+9917608498bc4c109603f51bb2a698304f2189507cd64fcec0a03e0cbb5829eb
+{'model': 'qwen4-35b-a3b-balanced', 'ttft_visible_s': 0.34222846899865544, 'wall_s': 0.3570385380007792, 'text': 'strata inference ready', 'exact_text': True, 'tool_arguments_ok': True, 'tool_followup_ok': True}
+[{"tag": "ALPHA", "passed": true, "usage": {"prompt_tokens": 496309, "completion_tokens": 76, "total_tokens": 496385, "prompt_tokens_details": {"cached_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 49}, "service_tier": "standard"}, "ttft_visible_s": 82.69624812899929, "wall_s": 82.870688357998, "output": "ALPHA-CEDAR-17,ALPHA-PELICAN-35,ALPHA-LARCH-82", "finish_reason": "stop"}]
+=== sweep exit rc=0 for nemo-vram4 2026-12-22T23:04:29+02:00 ===
+=== sweep: tag=nemo-vram8 vram_reserve_mib=8192 2026-12-22T23:04:29+02:00 ===
+waiting for llama-fallback to serve :8001...
+llama-fallback is ready.
+b1e01c5318eb0f964060c3dbc3902c327d5a7ccdff9cb44a010a8e418ae0318a
+{'model': 'qwen4-35b-a3b-balanced', 'ttft_visible_s': 0.27594012299960013, 'wall_s': 0.2894538869986718, 'text': 'strata inference ready', 'exact_text': True, 'tool_arguments_ok': True, 'tool_followup_ok': True}
+[{"tag": "ALPHA", "passed": true, "usage": {"prompt_tokens": 496309, "completion_tokens": 73, "total_tokens": 496382, "prompt_tokens_details": {"cached_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 46}, "service_tier": "standard"}, "ttft_visible_s": 57.202877102001366, "wall_s": 57.356167304002156, "output": "ALPHA-CEDAR-17,ALPHA-PELICAN-35,ALPHA-LARCH-82", "finish_reason": "stop"}]
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;r=json.load(open(sys.argv[1])); assert (r.get("system_fingerprint") or "").startswith("b12182-"); assert r["choices"][0]["message"]["content"].strip()=="brain inference ready"
+                                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+AssertionError
+=== sweep exit rc=0 for nemo-vram8 2026-12-22T23:07:50+02:00 ===

@@ -1,0 +1,16 @@
+diff --git a/scripts/summarize-concurrency b/scripts/summarize-concurrency
+index e922a57..b784670 100644
+--- a/scripts/summarize-concurrency
++++ b/scripts/summarize-concurrency
+@@ -8,9 +8,10 @@ parser = argparse.ArgumentParser(description=__doc__)
+ parser.add_argument('directory', type=pathlib.Path)
+ parser.add_argument('--profiles', default='')
+ args = parser.parse_args()
++profiles = [p.strip() for p in args.profiles.split(',') if p.strip()]
+ for path in sorted(args.directory.glob('*.json')):
+     data = json.loads(path.read_text())
+-    if args.profiles and data.get('profile') not in args.profiles.split(','):
++    if profiles and data.get('profile') not in profiles:
+         continue
+     if 'samples' not in data:
+         continue

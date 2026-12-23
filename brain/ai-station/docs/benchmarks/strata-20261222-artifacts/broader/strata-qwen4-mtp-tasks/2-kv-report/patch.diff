@@ -1,0 +1,31 @@
+diff --git a/scripts/summarize-moe-benchmarks b/scripts/summarize-moe-benchmarks
+index 90b32a4..8a39e0e 100644
+--- a/scripts/summarize-moe-benchmarks
++++ b/scripts/summarize-moe-benchmarks
+@@ -21,6 +21,16 @@ def load(path, default=None):
+         return default
+ 
+ 
++def kv_value(command):
++    for flag in ('--cache-type-k', '--kv-cache-dtype'):
++        for index, item in enumerate(command):
++            if item == flag and index + 1 < len(command):
++                value = command[index + 1]
++                if isinstance(value, str) and value and not value.startswith('-'):
++                    return value
++    return None
++
++
+ def summarize():
+     rows = []
+     for directory in DIRECTORIES:
+@@ -45,8 +55,7 @@ def summarize():
+             vision_enrolled = vision_capable and 'benchmark-vision-contracts' in state.get('harness_sha256', {})
+             runtime = entry.get('runtime', {})
+             command = runtime.get('server_command', [])
+-            kv = next((command[command.index(flag) + 1] for flag in ('--cache-type-k', '--kv-cache-dtype')
+-                       if flag in command), None)
++            kv = kv_value(command)
+             row = {'batch': directory, 'model': name, 'phase': entry.get('phase'),
+                    'backend': runtime.get('backend'), 'build': runtime.get('build_info'),
+                    'context_per_request': runtime.get('default_generation_settings', {}).get('n_ctx'),

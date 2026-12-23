@@ -1,0 +1,85 @@
+diff --git a/scripts/summarize-concurrency b/scripts/summarize-concurrency
+index e922a57..bd9ce4d 100644
+--- a/scripts/summarize-concurrency
++++ b/scripts/summarize-concurrency
+@@ -2,28 +2,58 @@
+ """Summarize saved concurrency results without rerunning inference."""
+ import argparse
+ import json
++import math
+ import pathlib
+ 
++
++def number(value):
++    try:
++        result = float(value)
++    except (TypeError, ValueError, OverflowError):
++        return None
++    return result if math.isfinite(result) else None
++
++
+ parser = argparse.ArgumentParser(description=__doc__)
+ parser.add_argument('directory', type=pathlib.Path)
+ parser.add_argument('--profiles', default='')
+ args = parser.parse_args()
+ for path in sorted(args.directory.glob('*.json')):
+-    data = json.loads(path.read_text())
+-    if args.profiles and data.get('profile') not in args.profiles.split(','):
++    try:
++        data = json.loads(path.read_text())
++    except (OSError, UnicodeError, json.JSONDecodeError):
++        continue
++    if not isinstance(data, dict):
+         continue
+-    if 'samples' not in data:
++    if args.profiles and data.get('profile') not in args.profiles.split(','):
+         continue
+-    used, free = [], []
+-    for sample in data['samples']:
+-        try:
+-            u, f, _ = map(float, sample['gpu'].split(','))
+-            used.append(u)
+-            free.append(f)
+-        except ValueError:
+-            pass
++    samples = data.get('samples')
++    if not isinstance(samples, list):
++        samples = []
++    used, free, available = [], [], []
++    for sample in samples:
++        if not isinstance(sample, dict):
++            continue
++        gpu = sample.get('gpu')
++        if isinstance(gpu, str):
++            values = gpu.split(',')
++            used_value = number(values[0])
++            if used_value is not None:
++                used.append(used_value)
++            if len(values) > 1:
++                free_value = number(values[1])
++                if free_value is not None:
++                    free.append(free_value)
++        available_value = number(sample.get('MemAvailable'))
++        if available_value is not None:
++            available.append(available_value / 1024)
+     tests = []
+-    for t in data['tests']:
++    raw_tests = data.get('tests')
++    if not isinstance(raw_tests, list):
++        raw_tests = []
++    for t in raw_tests:
++        if not isinstance(t, dict):
++            continue
+         result = {k:t[k] for k in ['name', 'passed', 'n_ctx_slot', 'ttft_seconds', 'decode_tps',
+             'aggregate_tps', 'max_active_slots', 'wall_seconds', 'error'] if k in t}
+         if 'requests' in t:
+@@ -32,7 +62,7 @@ for path in sorted(args.directory.glob('*.json')):
+             result['resume_seconds'] = t['resumed']['elapsed_seconds']
+             result['resume_usage'] = t['resumed']['usage']
+         tests.append(result)
+-    print(json.dumps({'profile': data['profile'], 'mode': data['mode'], 'ready': data.get('ready'),
++    print(json.dumps({'profile': data.get('profile'), 'mode': data.get('mode'), 'ready': data.get('ready'),
+         'peak_gpu_mib': max(used, default=0), 'min_free_gpu_mib': min(free, default=0),
+-        'min_available_ram_mib': min((s['MemAvailable']/1024 for s in data['samples']), default=0),
++        'min_available_ram_mib': min(available, default=0),
+         'tests': tests, 'error': data.get('error')}))

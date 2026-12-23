@@ -1,0 +1,60 @@
+import json
+import os
+import pathlib
+import sys
+import time
+import urllib.request
+
+base, prefix = sys.argv[1:3]
+model = json.loads(pathlib.Path(f'{prefix}-models.json').read_text())['data'][0]['id']
+key = os.environ['API_KEY']
+
+def request(body):
+    return urllib.request.urlopen(urllib.request.Request(
+        base + '/v1/chat/completions',
+        data=json.dumps(dict(model=model, temperature=0, **body)).encode(),
+        headers={'Authorization': f'Bearer {key}', 'Content-Type': 'application/json'}), timeout=90)
+
+prompt = [{'role': 'user', 'content': 'Reply with exactly this line, no punctuation: strata inference ready'}]
+start = time.monotonic()
+first = None
+text = ''
+events = []
+with request(dict(messages=prompt, max_tokens=512, stream=True, stream_options={'include_usage': True})) as stream:
+    for line in stream:
+        if not line.startswith(b'data: ') or line.strip() == b'data: [DONE]':
+            continue
+        data = json.loads(line[6:])
+        events.append(data)
+        for choice in data.get('choices', []):
+            if content := choice.get('delta', {}).get('content'):
+                if first is None:
+                    first = time.monotonic() - start
+                text += content
+result = dict(model=model, ttft_visible_s=first, wall_s=time.monotonic() - start, text=text,
+              exact_text=text.strip() == 'strata inference ready', stream=events)
+path = pathlib.Path(f'{prefix}-probe.json')
+path.write_text(json.dumps(result, indent=2))
+tool = {'type': 'function', 'function': {'name': 'lookup_ticket', 'description': 'Look up a project ticket by ID.',
+        'parameters': {'type': 'object', 'properties': {'id': {'type': 'string'}}, 'required': ['id']}}}
+messages = [{'role': 'user', 'content': 'Use lookup_ticket to get ticket DOC-17. Reply exactly with the ticket owner.'}]
+with request(dict(messages=messages, tools=[tool], tool_choice='auto', max_tokens=512)) as response:
+    parsed = json.load(response)
+message = parsed['choices'][0]['message']
+result['tool_initial'] = parsed
+tool_calls = message.get('tool_calls') or []
+result['tool_arguments_ok'] = False
+if len(tool_calls) == 1:
+    call = tool_calls[0]
+    fn = call['function']
+    result['tool_arguments_ok'] = fn['name'] == 'lookup_ticket' and json.loads(fn['arguments']) == {'id': 'DOC-17'}
+    if result['tool_arguments_ok']:
+        messages.extend([{'role': 'assistant', 'content': message.get('content'), 'tool_calls': tool_calls,
+                          **({'reasoning_content': message['reasoning_content']} if message.get('reasoning_content') else {})},
+                         {'role': 'tool', 'tool_call_id': call['id'], 'content': '{"owner":"Elena"}'}])
+        with request(dict(messages=messages, tools=[tool], tool_choice='auto', max_tokens=512)) as response:
+            result['tool_followup'] = json.load(response)
+        result['tool_followup_ok'] = result['tool_followup']['choices'][0]['message']['content'].strip() == 'Elena'
+path.write_text(json.dumps(result, indent=2))
+print({k: v for k, v in result.items() if not isinstance(v, (list, dict))})
+sys.exit(not (result['exact_text'] and result['tool_arguments_ok'] and result.get('tool_followup_ok')))

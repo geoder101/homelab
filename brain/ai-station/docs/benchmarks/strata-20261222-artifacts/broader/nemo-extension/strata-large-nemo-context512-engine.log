@@ -1,0 +1,31 @@
+[strata] 2026-12-22 20:07:13 engine started: /opt/strata/components/shapes/nemochonk/engine/0.1.88-linux-x86_64-cuda-cuda13/strata-nemochonk --serve --model /models/NemoChonk-Nano-95B-A7B-Ultra.strata --ctx 524288 --ram-gib 42.17
+[ncx] elastic KV ON (granule 2.0 MiB, ctx=524288, kv=bf16)
+[ncx] routing prior: Section 2 strp_prior_f32
+[ncx] Section 1 (4.95 GiB) read sequentially in 0.7s
+[ncx] BW experts (sm_120a block-scaled MXFP4 MMA): on
+[ncx] ARCH NVIDIA GeForce RTX 5090: sm_120, 170 SMs, L2 96 MiB, VRAM 31.4 GiB (discrete) -> class BW-big, table: RTX PRO 6000 / RTX 5090 Blackwell: dp4a experts + Full/Adaptive MTP (all-512 on >=22 GiB, 32K 2b proxy, dual-stream CUDA graph, depth 1-6) | w1 rows/warp 4, w2 passes 4, graphs on (T<=8), scratch 1/8 [16..128] slots, reserve 0.375 GiB, drafting default off, tmax 1024, experts int8 dp4a, int8 activations
+[ncx] PLAN: context 0.78 + trunk 4.33 + state 0.04 (kv_max 5.00 elastic) + scratch 0.74 + experts 25.16 (pool 8082) = 31.04 GiB of budget 31.41 GiB
+[ncx] trunk uploaded: 4.33 GiB in 4.0s
+[ncx] host link 55.6 GB/s (pinned H2D): CPU experts to be timed against the copy path (off at >= 18 GB/s)
+[ncx] CPU experts: 16 threads (avx512), misses of decode steps are computed in place from RAM; promotion after 3 misses
+[ncx] CPU expert timing: 1 job 27 us, 3 jobs 70 us vs 3 slab copies 100 us (5.3 MiB at 55.6 GB/s): split cpu_max_pinned=4 cpu_max_pageable=4
+[ncx] split miss policy: cpu_max_pinned=4 cpu_max_pageable=4 async_promo=on promo_budget=2 admit_margin=1.00
+[ncx] experts: POOL 7938 exact-size hot slots + 128 scratch x 3.19 MiB (24.93 GiB VRAM, elastic VMM), pinned RAM 42.17 GiB, pageable RAM 0.04 GiB, seeded 7938 hot experts in 24.3s
+[ncx] READY: trunk 4.33 GiB + experts 24.93 GiB (pool) + state 0.03 GiB; GPU used 31.12 GiB of 31.41 GiB (plan 31.04 GiB, delta 82 MiB); load 28.3s
+[ncx] serve: speculative decode on (experts in VRAM 55%)
+[kv] pos 16: mapped 0.047 GiB of 5.00 GiB reserved; device used 31.17 GiB
+[kv] reset: unmapped 0.047 GiB (mapped now 0.000 GiB); device used 31.12 GiB
+[kv] pos 27: mapped 0.047 GiB of 5.00 GiB reserved; device used 31.17 GiB
+[ncx] spec: pred 0/0 accepted, lookup 1/4 accepted, 48 tokens in 225 ms
+[kv] reset: unmapped 0.047 GiB (mapped now 0.000 GiB); device used 31.12 GiB
+[kv] pos 93: mapped 0.047 GiB of 5.00 GiB reserved; device used 31.17 GiB
+[ncx] grouped prefill experts active (BW MXFP4/MXFP8 x2 fused)
+[ncx] spec: pred 0/0 accepted, lookup 0/3 accepted, 35 tokens in 172 ms
+[kv] reset: unmapped 0.047 GiB (mapped now 0.000 GiB); device used 31.13 GiB
+[kv] elastic pool shrink: hot slots 7938 -> 6424 (freed 4.598 GiB VRAM for KV growth)
+[kv] pos 496370: mapped 4.766 GiB of 5.00 GiB reserved; device used 31.30 GiB
+[pp-pool] prefill chunk 4096 (super 65536, S=16, decode 1024): 3.38 GiB borrowed from 1165 hot slots (1165 evicted, 18%), 111 stg groups, 0 ms
+[pp-pool] + 64 staging slots (0.20 GiB), scratch region now 192 slots (96/half)
+[pp-pool] restored 1165 experts (0 reused untouched, zero copy), 1 ms issue (prefill 256.07s since begin)
+[pp-pool] PCIe during the prefill: 2550.47 GiB of expert slabs uploaded in 256.07s = 9.96 GiB/s (10.69 GB/s) average, 881634 expert copies
+[ncx] spec: pred 0/0 accepted, lookup 71/109 accepted, 173 tokens in 1246 ms

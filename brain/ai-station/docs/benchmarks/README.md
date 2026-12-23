@@ -3,7 +3,7 @@
 | Date | Evaluation |
 | --- | --- |
 | 2026-12-23 | [NemoChonk Ultra deployment and 512K context check](../deployments/20261223-nemochonk-ultra.md#512k-context-check): cold and cached retrieval through the live Strata gateway. |
-| 2026-12-22 | [Strata RTX 5090 trials](strata-20261222.md) and [native OpenCode comparison](strata-opencode-20261222.md). |
+| 2026-12-22 | [Strata RTX 5090 trials](strata-20261222.md), [native OpenCode comparison](strata-opencode-20261222.md), and [raw artifacts](strata-20261222-artifacts/). |
 | 2026-11-27 | [Inkling 2 Mini isolated llama.cpp trial](inkling-mini-20261127/README.md): tuned 21/21 coding contracts, validated 512K single / 2×256K context, ~126 tok/s versus Ornith's ~224 at short context. Ornith was retained at the time. |
 | 2026-11-08 | Ornith Q5_K_M on b12182 was promoted after the [expanded MoE comparison](moe-20261107-queue/SUMMARY.md); see its [deployment verification](../deployments/20261108-ornith-q5/README.md). |
 | 2026-11-05 | [Ornith Q4_K_M versus Qwen precision](ornith-20261105.md): Q4 was faster and matched the small coding suite but failed native checks; Qwen precision was retained at the time. |

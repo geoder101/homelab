@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+dest="$HOME/.local/share/ai-station/strata-nemochonk-trial"
+mkdir -p "$dest/tokenizer"
+cd "$dest"
+base=https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d0bfcb0caf0f74feb6537c84bc82a1efff98fb36
+fetch() {
+  local file=$1 digest=$2
+  if [[ ! -f $file ]]; then
+    curl -fsSL --retry 4 --connect-timeout 15 --speed-limit 32768 --speed-time 45 -C - -o "$file.part" "$base/$file"
+    sha256sum -c <<< "$digest  $file.part"
+    mv "$file.part" "$file"
+  else
+    sha256sum -c <<< "$digest  $file"
+  fi
+}
+fetch tokenizer/tekken.json 27aeaa4a09f008272de4fb4636d39e11822ac0fe6b6c7431344a191d8f1bb70c
+fetch tokenizer/tokenizer.json d1a79d6979bfe8037c6ef5cb42812ce9e0740261cdcdcd3e42e6e0d7d81547e3
+fetch tokenizer/chat_template.jinja e4e23e1b23855c04f60e1b70371cf91e6d1f925e7e720b816a5df4ec5bcbf093
+fetch tokenizer/generation_config.json cb53cc295b30798eca63e152db641fd89ef51bc06908fb1d99327d1a90998906
+fetch tokenizer/tokenizer_config.json 2d171e0b4de9e8064a80bd6a4e3b50e419d32dff0bc2b1a84581bfda941e9347
+fetch NemoChonk-Nano-95B-A7B-Ultra.strata ee07f145f15acf958082bae3028c328d13b88d1acc2140597dc1cffc2c84eb1c
