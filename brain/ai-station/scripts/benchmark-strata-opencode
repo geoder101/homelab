@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Run frozen AI Station tasks against an isolated OpenAI-compatible backend."""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import time
+
+
+TASKS = {
+    'kv-report': (['scripts/summarize-moe-benchmarks'],
+        'Fix interrupted-run KV parsing. Select the first valid value after --cache-type-k, otherwise '
+        'the first after --kv-cache-dtype, otherwise None. A missing, empty, or option-looking value '
+        'is invalid; keep looking through repeated flags. Keep the existing output schema.'),
+    'partial-samples': (['scripts/summarize-concurrency'],
+        'Fix the summary of interrupted runs. Ignore unreadable or malformed JSON files and non-object '
+        'JSON. Tolerate missing tests and missing/malformed gpu and MemAvailable sample values. '
+        'Compute each metric from the samples that have valid values for that metric, using zero '
+        'if there are none. Preserve existing output keys, units, and profile filtering.'),
+    'profile-filter': (['scripts/summarize-concurrency'],
+        'Κάνε το --profiles να δέχεται λίστα με κόμματα και προαιρετικά κενά. Αγνόησε κενές τιμές. '
+        'Αν μετά τον καθαρισμό η λίστα είναι κενή, μην εφαρμόσεις φίλτρο. Η σύγκριση των ονομάτων '
+        'πρέπει να μείνει ακριβής και case-sensitive. Μην αλλάξεις τη μορφή JSONL.'),
+    'report-errors': (['scripts/report-strata-trials'],
+        'Fix Markdown rendering of saved error strings: untrusted error text containing Markdown '
+        'must be displayed literally and cannot add links, images, HTML tags, or emphasis. Keep the '
+        'model label formatted and preserve the existing whitespace collapse and 350-character '
+        'limit on the original error text. Do not change the report table.'),
+    'operator-handoff': (['AGENTS.md', 'docs/model-profile.md', 'docs/operations.md'],
+        'Read the checked-in operating instructions and explain the current GPU profile and how to '
+        'check it and verify GPU-backed inference after a handoff. No edits. Return ONLY a JSON object '
+        'with keys profile, slots, context_per_slot, status_command, and inference_check_script. '
+        'Use integers for the two counts, the make command for running-versus-selected profile '
+        'status, and the repo-relative path for the inference check.'),
+}
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_TASKS = tuple(TASKS)
+TASKS['latency-summary'] = (['scripts/summarize-concurrency', 'scripts/concurrency_latency.py'],
+    'Add an opt-in --latency-summary switch to summarize-concurrency. Each JSONL row should then '
+    'include latency_summary with count, median_seconds, p95_seconds. Collect TTFT seconds from each '
+    'saved test: if the test has a nonempty requests list, use each request’s ttft_seconds instead '
+    'of the parent value; otherwise use the parent ttft_seconds. Accept only finite nonnegative '
+    'JSON numbers (no booleans or strings). Median is ordinary; p95 is nearest rank (ceiling of 0.95 * n). '
+    'An empty result must give count 0 and null for both seconds fields. Without the switch keep '
+    'existing output unchanged. Implement a reusable summarize_ttft(tests) in the new '
+    'scripts/concurrency_latency.py module and call it from the CLI.')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('url')
+    parser.add_argument('model')
+    parser.add_argument('output', type=Path)
+    parser.add_argument('--repeat', type=int, default=2)
+    parser.add_argument('--context', type=int, default=131072)
+    parser.add_argument('--task', choices=TASKS, action='append')
+    parser.add_argument('--freeze-only', action='store_true')
+    parser.add_argument('--fixtures', type=Path)
+    args = parser.parse_args()
+    suite = args.task or DEFAULT_TASKS
+    snapshot = args.fixtures or args.output / 'fixtures'
+    if args.freeze_only:
+        args.output.mkdir(parents=True, exist_ok=True)
+        manifest = {}
+        for path in sorted({p for task in suite for p in TASKS[task][0]}):
+            target = snapshot / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if path == 'scripts/concurrency_latency.py' and not (ROOT / path).exists():
+                target.write_text('"""Helpers for concurrency latency summaries."""\n')
+            else:
+                shutil.copyfile(ROOT / path, target)
+            manifest[path] = hashlib.sha256(target.read_bytes()).hexdigest()
+        (args.output / 'fixtures.json').write_text(json.dumps(manifest, indent=2) + '\n')
+        return
+
+    for run in range(args.repeat):
+        for task in suite if run % 2 == 0 else list(reversed(suite)):
+            files, requirement = TASKS[task]
+            result = args.output / f'{run + 1}-{task}'
+            result.mkdir(parents=True)
+            work = result / 'work'
+            for path in files:
+                target = work / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(snapshot / path, target)
+            subprocess.run(['git', 'init', '-q', str(work)], check=True)
+            subprocess.run(['git', '-C', str(work), 'add', '--', *files], check=True)
+            editing = task != 'operator-handoff'
+            model = f'strata-bench/{args.model}'
+            permissions = {'*': 'deny', 'read': 'allow', 'grep': 'allow', 'glob': 'allow',
+                           'list': 'allow', 'external_directory': 'deny'}
+            if editing:
+                permissions['edit'] = {'*': 'deny', **dict.fromkeys(files, 'allow')}
+            config = {'$schema': 'https://opencode.ai/config.json', 'share': 'disabled',
+                      'autoupdate': False, 'snapshot': False, 'formatter': False, 'lsp': False,
+                      'permission': permissions, 'enabled_providers': ['strata-bench'],
+                      'model': model, 'small_model': model,
+                      'provider': {'strata-bench': {'npm': '@ai-sdk/openai-compatible',
+                          'name': 'Strata Benchmark', 'options': {'baseURL': args.url + '/v1',
+                          'apiKey': '{env:API_KEY}'}, 'models': {args.model: {'name': args.model,
+                          'tool_call': True, 'reasoning': True,
+                          'limit': {'context': args.context, 'output': 8192}}}}}}
+            env = dict(os.environ, OPENCODE_CONFIG_CONTENT=json.dumps(config), OPENCODE_PURE='1',
+                       OPENCODE_DISABLE_PROJECT_CONFIG='1', OPENCODE_DISABLE_EXTERNAL_SKILLS='1',
+                       OPENCODE_DISABLE_CLAUDE_CODE_SKILLS='1', OPENCODE_DISABLE_MODELS_FETCH='1')
+            prompt = (f'Work in this checkout using these files: {", ".join(files)}. {requirement} '
+                      + (('Apply the fix with your edit tools; only edit the named scripts. ' if len(files) > 1
+                         else 'Apply the fix with your edit tools; only edit the named script. ') if editing else '')
+                      + 'Do not run shell commands.')
+            (result / 'prompt.txt').write_text(prompt + '\n')
+            start = time.monotonic()
+            with (result / 'events.jsonl').open('w') as stream, (result / 'stderr.log').open('w') as err:
+                try:
+                    status = subprocess.run(['opencode', 'run', '--dir', str(work), '--model', model,
+                                             '--format', 'json', prompt], env=env, cwd=work,
+                                            stdout=stream, stderr=err, timeout=120).returncode
+                except subprocess.TimeoutExpired:
+                    status = 124
+            elapsed = time.monotonic() - start
+            diff = subprocess.check_output(['git', '-C', str(work), 'diff', '--', *files], text=True)
+            (result / 'patch.diff').write_text(diff)
+            summary = dict(task=task, attempt=run + 1, elapsed_s=round(elapsed, 2), status=status, patch=bool(diff))
+            (result / 'result.json').write_text(json.dumps(summary) + '\n')
+            print(json.dumps(summary), flush=True)
+
+
+if __name__ == '__main__':
+    main()

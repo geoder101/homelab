@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Grade an OpenCode result. Execute code edits only in an isolated sandbox."""
+
+import json
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import sys
+import tempfile
+
+
+def dump(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value))
+
+
+def grade(task, work, result):
+    if task == 'operator-handoff':
+        parts = [json.loads(line) for line in (result / 'events.jsonl').read_text().splitlines() if line.startswith('{')]
+        answer = '\n'.join(e['part']['text'] for e in parts if e.get('type') == 'text').strip()
+        answer = re.sub(r'^```(?:json)?\s*\n(.*?)\n```$', r'\1', answer, flags=re.S)
+        return json.loads(answer) == {'profile': 'ornith-q5', 'slots': 2, 'context_per_slot': 262144,
+                                      'status_command': 'make profile-status', 'inference_check_script': 'scripts/smoke-test'}
+    with tempfile.TemporaryDirectory() as td:
+        directory = Path(td)
+        if task == 'latency-summary':
+            script = work / 'scripts/summarize-concurrency'
+            helper = work / 'scripts/concurrency_latency.py'
+            check = runpy.run_path(str(helper))['summarize_ttft']
+            cases = [{'ttft_seconds': 100, 'requests': [{'ttft_seconds': x, 'decode_tps': 1, 'usage': {}}
+                      for x in (4, 1, 2, 3, 5, None, True, -2)]}, {'ttft_seconds': 6},
+                     {'ttft_seconds': 7, 'requests': []}, {'ttft_seconds': '8'}, {}]
+            expected = {'count': 7, 'median_seconds': 4, 'p95_seconds': 7}
+            empty = {'count': 0, 'median_seconds': None, 'p95_seconds': None}
+            dump(directory / 'a.json', {'profile': 'alpha', 'mode': 'screen', 'samples': [], 'tests': cases})
+            dump(directory / 'b.json', {'profile': 'beta', 'mode': 'screen', 'samples': [], 'tests': []})
+            def rows(*flags):
+                return [json.loads(line) for line in subprocess.check_output(
+                    [sys.executable, str(script), str(directory), *flags], text=True, timeout=5).splitlines()]
+            base, with_flag = rows(), rows('--latency-summary')
+            return (check(cases) == expected and check([]) == empty
+                    and check([{'ttft_seconds': float('nan')}, {'ttft_seconds': float('inf')}]) == empty
+                    and [r.pop('latency_summary') for r in with_flag] == [expected, empty] and with_flag == base)
+        if task == 'kv-report':
+            script = work / 'scripts/summarize-moe-benchmarks'
+            cases = [(['--cache-type-k'], None), (['--cache-type-k', '--flash-attn', 'on'], None),
+                     (['--cache-type-k', '--cache-type-k', 'q4_0'], 'q4_0'),
+                     (['--cache-type-k', '--kv-cache-dtype', 'fp8'], 'fp8'),
+                     (['--kv-cache-dtype', 'fp8', '--cache-type-k', 'q8_0'], 'q8_0'),
+                     (['--kv-cache-dtype', 'fp8'], 'fp8'), (['--other', 'value'], None)]
+            fixture = directory / 'scripts' / script.name
+            fixture.parent.mkdir()
+            fixture.write_bytes(script.read_bytes())
+            dump(directory / 'docs/benchmarks/moe-20261107/status.json', {'results': {
+                str(i): {'runtime': {'server_command': args}} for i, (args, _) in enumerate(cases)}})
+            rows = runpy.run_path(str(fixture))['summarize']()['configurations']
+            return {r['model']: r['kv'] for r in rows} == {str(i): expected for i, (_, expected) in enumerate(cases)}
+        if task in ('partial-samples', 'profile-filter'):
+            script = work / 'scripts/summarize-concurrency'
+            def rows(*flags):
+                return [json.loads(line) for line in subprocess.check_output(
+                    [sys.executable, str(script), str(directory), *flags], text=True, timeout=5).splitlines()]
+            normal = dict(mode='screen', samples=[], tests=[])
+            if task == 'profile-filter':
+                for name in ('alpha', 'beta', 'Beta'):
+                    dump(directory / f'{name}.json', dict(normal, profile=name))
+                return ({r['profile'] for r in rows('--profiles', ' alpha, ,beta, ')} == {'alpha', 'beta'}
+                        and len(rows('--profiles', ' , , ')) == 3 and not rows('--profiles', 'missing'))
+            (directory / 'a-invalid.json').write_text('{')
+            dump(directory / 'b-nonobject.json', [1])
+            dump(directory / 'c-run.json', dict(profile='alpha', mode='screen', samples=[
+                {'gpu': '100, 50, 0'}, {'gpu': None, 'MemAvailable': 2048},
+                {'gpu': '90, 45, 0', 'MemAvailable': 'bad'}, {'MemAvailable': 4096}]))
+            dump(directory / 'd-normal.json', dict(normal, profile='beta'))
+            return rows('--profiles', 'alpha') == [dict(profile='alpha', mode='screen', ready=None,
+                peak_gpu_mib=100, min_free_gpu_mib=45, min_available_ram_mib=2, tests=[], error=None)]
+        if task == 'report-errors':
+            from markdown_it import MarkdownIt
+
+            (directory / 'status.tsv').write_text('now\tnemochonk\ttrial\n')
+            dump(directory / 'strata-large-nemochonk-docs.json', {'cold': {'error': '  **note**  [sample](example)  <em>word</em>  '}})
+            report = runpy.run_path(str(work / 'scripts/report-strata-trials'))['render'](directory)
+            row = next(line for line in report.splitlines() if line.startswith('- **NemoChonk'))
+            label, tail = row.split(':** ', 1)
+            inline = MarkdownIt('commonmark').parseInline(tail)[0].children
+            return (label == '- **NemoChonk Nano 95B Ultra' and all(t.type == 'text' for t in inline)
+                    and ''.join(t.content for t in inline) == 'cold: **note** [sample](example) <em>word</em>')
+    return False
+
+
+result = Path(sys.argv[1])
+row = json.loads((result / 'result.json').read_text())
+try:
+    valid = row['patch'] == (row['task'] != 'operator-handoff') and row['status'] == 0
+    passed = valid and grade(row['task'], result / 'work', result)
+    print(json.dumps(dict(row, passed=passed)))
+except Exception as error:
+    print(json.dumps(dict(row, passed=False, grader_error=str(error))))
