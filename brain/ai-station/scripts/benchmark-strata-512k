@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Probe cold and follow-up retrieval through Brain's local LiteLLM gateway."""
+
+import json
+from pathlib import Path
+import time
+from urllib.request import Request, urlopen
+
+
+ROOT = Path(__file__).resolve().parents[1]
+CORPUS = '\n\n'.join((ROOT / 'docs' / name).read_text() for name in (
+    'architecture.md', 'automation.md', 'concurrency.md', 'model-profile.md',
+    'operations.md', 'reasoning-profiles.md', 'benchmark-results.md',
+))
+SECRET = Path.home() / '.config/ai-station/litellm.env'
+KEY = next(line.partition('=')[2] for line in SECRET.read_text().splitlines()
+           if line.startswith('LITELLM_MASTER_KEY='))
+MARKERS = ('CINDER-6412', 'VIOLET-2791', 'BIRCH-9043', 'LANTERN-7185',
+           'QUARTZ-5302', 'MAPLE-8627')
+
+
+def stream(label, messages):
+    body = dict(model='coder-medium', messages=messages, temperature=0,
+                max_tokens=1024, stream=True, stream_options={'include_usage': True})
+    request = Request('http://127.0.0.1:4000/v1/chat/completions',
+                      json.dumps(body).encode(),
+                      {'Authorization': f'Bearer {KEY}', 'Content-Type': 'application/json'})
+    start = time.monotonic()
+    first = finish = None
+    usage, text, thinking = {}, [], []
+    with urlopen(request, timeout=360) as response:
+        for line in response:
+            if not line.startswith(b'data: ') or line.strip() == b'data: [DONE]':
+                continue
+            data = json.loads(line[6:])
+            if data.get('error'):
+                raise RuntimeError(data['error'])
+            usage = data.get('usage') or usage
+            for choice in data.get('choices', []):
+                finish = choice.get('finish_reason') or finish
+                delta = choice.get('delta', {})
+                if content := delta.get('content'):
+                    if first is None:
+                        first = time.monotonic() - start
+                    text.append(content)
+                if reasoning := delta.get('reasoning_content'):
+                    thinking.append(reasoning)
+    message = dict(role='assistant', content=''.join(text))
+    if thinking:
+        message['reasoning_content'] = ''.join(thinking)
+    elapsed = time.monotonic() - start
+    print(json.dumps(dict(case=label, visible_ttft_s=first, elapsed_s=elapsed,
+                          usage=usage, finish=finish, text=message['content'])), flush=True)
+    assert finish == 'stop' and usage.get('prompt_tokens'), label
+    return message, usage
+
+
+def user(content):
+    return dict(role='user', content=content)
+
+
+def expect(message, indexes):
+    assert message['content'].strip() == ' '.join(MARKERS[i - 1] for i in indexes), message['content']
+
+
+def main():
+    _, usage = stream('calibration', [user(CORPUS + '\n\nReply with READY.')])
+    for label, budget in (('256K', 247000), ('512K', 500000)):
+        size = int(len(CORPUS) * budget / usage['prompt_tokens'])
+        filler = (CORPUS + '\n\n') * (size // len(CORPUS) + 1)
+        positions = [0] + [int(size * p / 100) for p in (1, 8, 46, 54, 91, 98)] + [size]
+        sections = [f'\n\nReference record {i}: {marker}\n\n' for i, marker in enumerate(MARKERS, 1)]
+        archive = ''.join(filler[lo:hi] + (sections[i] if i < 6 else '')
+                          for i, (lo, hi) in enumerate(zip(positions, positions[1:])))
+        initial = user(archive + '\n\nReturn only the values of reference records 1, 3, 5 in that order, separated by spaces.')
+        answer, used = stream(f'{label} cold', [initial])
+        expect(answer, (1, 3, 5))
+        assert abs(used['prompt_tokens'] - budget) < 8000, used
+        follow, _ = stream(f'{label} follow-up', [initial, answer,
+                           user('Now return only the values of reference records 2, 4, 6 in that order, separated by spaces.')])
+        expect(follow, (2, 4, 6))
+
+
+if __name__ == '__main__':
+    main()
