@@ -30,12 +30,12 @@ def main():
         models[model['id']] = model
     assert set(models) == {'coder', 'coder-off', 'coder-low', 'coder-medium', 'coder-xhigh'}
     for name, model in sorted(models.items()):
-        assert model['limit']['context'] == 262144 and model['limit']['output'] == 16384
+        assert model['limit']['context'] == 524288 and model['limit']['output'] == 16384
         assert not model.get('variants'), (name, model.get('variants'))
         assert model['capabilities']['toolcall'] is True
         if name != 'coder-off':
             assert model['capabilities']['interleaved'] == {'field': 'reasoning_content'}
-        print(f'{name}: 262144 context / 16384 output; no variants; tools enabled')
+        print(f'{name}: 524288 context / 16384 output; no variants; tools enabled')
     for name in ('build', 'plan', 'explore', 'title', 'summary', 'compaction'):
         agent = json.loads(output('debug', 'agent', name))
         model = agent.get('model') or {'providerID': 'brain', 'modelID': 'coder-medium'}
