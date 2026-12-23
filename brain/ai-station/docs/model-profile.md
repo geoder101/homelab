@@ -1,6 +1,15 @@
 # Default coding-agent profile
 
-## Current selected and active deployment — 2026-11-08
+## Active deployment — 2026-12-23
+
+**NemoChonk-Nano-95B-A7B-Ultra via Strata** serves the existing `coder*` aliases
+with one request slot, a 512K server context (experimental scaling), zero
+MiB requested VRAM reserve and vision disabled. OpenCode uses 524288 context
+and 16384 output. `make backend-status` shows the active service. See the
+[deployment report and rollback](deployments/20261223-nemochonk-ultra.md)
+and [client configuration](opencode.md).
+
+## Previous deployment / rollback profile — 2026-11-08
 
 **Ornith-1.5-35B-A3B Q5_K_M on llama.cpp b12182** is selected persistently
 as profile **`ornith-q5`**. The running model, arguments and image ID were

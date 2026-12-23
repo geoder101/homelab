@@ -1,5 +1,45 @@
 # OpenCode connection for the selected coding model
 
+## Active: NemoChonk Ultra (text only)
+
+Brain's native OpenCode 1.19.6 uses the existing `@ai-sdk/openai-compatible`
+`brain` provider at `http://127.0.0.1:4000/v1`, with `brain/coder-medium` as
+the default and `brain/coder-off` as the small model. Keep the existing API
+key reference. The following is the merged model-entry shape for `coder-medium`:
+
+```jsonc
+{
+  "name": "Brain / Coder Medium",
+  "attachment": false,
+  "modalities": { "input": ["text"], "output": ["text"] },
+  "reasoning": true,
+  "interleaved": { "field": "reasoning_content" },
+  "tool_call": true,
+  "limit": { "context": 524288, "output": 16384 }
+}
+```
+
+The same text-only capabilities and limits apply to all five `coder*` aliases.
+The 524288-token context includes the output budget. A near-500K cold prompt
+took 4m 24s to show its first answer; the cached follow-up took 1.44s in the
+[live retrieval probe](deployments/20261223-nemochonk-ultra.md#512k-context-check).
+`coder-off` sets `reasoning` to `false` and omits `interleaved`. Alias effort
+is controlled on the server; see the [deployment report](deployments/20261223-nemochonk-ultra.md).
+Quit and restart OpenCode after editing the config.
+
+### OpenAI from OpenCode
+
+Brain's existing OpenAI OAuth login was verified with `openai/gpt-6.2-sol`.
+Select it via `/models`, or choose it for a single run:
+
+```bash
+opencode run --model openai/gpt-6.2-sol 'Reply exactly OPENAI_READY. Do not use tools.'
+```
+
+This provider runs through OpenAI directly. The `brain/coder-*` aliases are local.
+
+## Historical Ornith configuration
+
 ## Existing Brain provider: required changes
 
 **No connection or model-ID change is required** if your client already uses

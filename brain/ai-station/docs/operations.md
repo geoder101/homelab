@@ -1,5 +1,9 @@
 # Operations
 
+Brain currently uses [Strata / NemoChonk Ultra](deployments/20261223-nemochonk-ultra.md).
+The llama.cpp profile-switch and CPU standby procedures on this page refer to
+the retained Ornith setup. The active Strata gateway has no CPU failover.
+
 Run host-management commands from a host terminal. From toolbox, prefix them with `flatpak-spawn --host`.
 
 The [Makefile workflow](automation.md) wraps these commands automatically:

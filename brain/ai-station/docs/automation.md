@@ -234,15 +234,15 @@ gateway has no remote model fallback.
 | Explicit deeper reasoning choice | `brain/coder-xhigh` |
 | Existing sessions referencing the old ID | `brain/coder` remains available |
 
-All five model entries declare 262,144 context / 16,384 output, tools and
-image input. Thinking models declare
+All five model entries declare 524,288 context / 16,384 output, tools and
+text-only input for Strata. Thinking models declare
 `interleaved: {"field":"reasoning_content"}` to resend supplied reasoning in
 assistant history. `reasoning_options: []` suppresses OpenCode's automatically
 generated effort variants; select the actual LiteLLM model aliases instead.
 Both fields were originally checked against the **1.19.4 source and installed runtime**;
 the native client checks also passed on 1.19.5 during the 2026-11-05 trial.
-The 2026-11-08 Ornith Q5 backend selection keeps the same client configuration;
-see [OpenCode guidance](opencode.md) and the [post-deployment findings](deployments/20261108-ornith-q5/README.md).
+See [OpenCode guidance](opencode.md) and the
+[512K retrieval measurements](deployments/20261223-nemochonk-ultra.md#512k-context-check).
 The current published editor schema may lag these runtime-supported fields.
 
 The original config was backed up before editing:
