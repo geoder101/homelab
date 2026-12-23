@@ -1,5 +1,8 @@
 # OpenCode connection for the selected coding model
 
+`make backend-ornith` and `make backend-nemochonk` update Brain's native
+OpenCode configuration as part of the switch. Restart OpenCode after switching.
+
 ## Active: NemoChonk Ultra (text only)
 
 Brain's native OpenCode 1.19.6 uses the existing `@ai-sdk/openai-compatible`

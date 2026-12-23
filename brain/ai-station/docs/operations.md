@@ -1,8 +1,9 @@
 # Operations
 
-Brain currently uses [Strata / NemoChonk Ultra](deployments/20261223-nemochonk-ultra.md).
-The llama.cpp profile-switch and CPU standby procedures on this page refer to
-the retained Ornith setup. The active Strata gateway has no CPU failover.
+Use `make backend-ornith` or `make backend-nemochonk` to switch Brain's
+GPU backend and native OpenCode settings in one command. See the
+[switching procedure](deployments/20261223-nemochonk-ultra.md#switch-between-nemochonk-and-ornith).
+The llama.cpp profile and CPU standby procedures below apply to the Ornith deployment.
 
 Run host-management commands from a host terminal. From toolbox, prefix them with `flatpak-spawn --host`.
 
